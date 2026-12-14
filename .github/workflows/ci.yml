@@ -34,5 +34,14 @@ jobs:
       - name: Run unit, Testcontainers integration, offline evals, and JaCoCo coverage gate
         run: mvn -B verify
 
+      - name: Coverage summary
+        if: always()
+        run: |
+          f=target/site/jacoco/jacoco.csv
+          [ -f "$f" ] || exit 0
+          awk -F, 'NR>1 && $3!="TicketTriageApplication" && $3!="SpringAiTriageClient" {im+=$4; ic+=$5; bm+=$6; bc+=$7}
+            END {printf "Coverage (gate scope): %.1f%% instructions, %.1f%% branches\n", 100*ic/(im+ic), 100*bc/(bm+bc)}' "$f" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build Docker image
         run: docker build -t ticket-triage:ci .
