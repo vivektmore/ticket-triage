@@ -1,0 +1,11 @@
+target/
+.env
+*.log
+.idea/
+*.iml
+.vscode/
+media-src/
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/*.tfvars

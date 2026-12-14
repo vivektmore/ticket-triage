@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ticket_triage}
+      POSTGRES_USER: ${DB_USER:-triage_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-change-me}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-triage_app} -d ${POSTGRES_DB:-ticket_triage}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-ticket_triage}
+      DB_USER: ${DB_USER:-triage_app}
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-change-me}
+      TRIAGE_LLM_PROVIDER: ${TRIAGE_LLM_PROVIDER:-fake}
+      SPRING_AI_CHAT_MODEL: ${SPRING_AI_CHAT_MODEL:-none}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-https://placeholder.openai.azure.com/}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-not-configured}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o-mini}
+      TRIAGE_CONFIDENCE_THRESHOLD: ${TRIAGE_CONFIDENCE_THRESHOLD:-0.70}
+      TRIAGE_MODEL_TIMEOUT_MS: ${TRIAGE_MODEL_TIMEOUT_MS:-15000}
+      INTAKE_API_KEY: ${INTAKE_API_KEY:-local-intake-key}
+      AGENT_API_KEY: ${AGENT_API_KEY:-local-agent-key}
+      INTAKE_RATE_LIMIT_PER_MINUTE: ${INTAKE_RATE_LIMIT_PER_MINUTE:-60}
+
+  ollama:
+    image: ollama/ollama:0.5.7
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  pg_data:
+  ollama_data:

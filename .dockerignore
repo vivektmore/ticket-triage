@@ -1,0 +1,6 @@
+.git
+.env
+target
+media-src
+infra
+docs

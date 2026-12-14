@@ -1,0 +1,65 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ticket-triage
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticket_triage}
+    username: ${DB_USER:triage_app}
+    password: ${DB_PASSWORD:local-dev-change-me}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  ai:
+    model:
+      chat: ${SPRING_AI_CHAT_MODEL:none}
+      embedding: none
+      image: none
+      audio:
+        transcription: none
+    azure:
+      openai:
+        api-key: ${AZURE_OPENAI_API_KEY:not-configured}
+        endpoint: ${AZURE_OPENAI_ENDPOINT:https://placeholder.openai.azure.com/}
+        chat:
+          options:
+            deployment-name: ${AZURE_OPENAI_DEPLOYMENT:gpt-4o-mini}
+            temperature: ${AZURE_OPENAI_TEMPERATURE:1.0}
+            max-completion-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_MODEL:qwen2.5:7b}
+          temperature: 0.1
+          num-predict: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+triage:
+  llm-provider: ${TRIAGE_LLM_PROVIDER:fake}
+  prompt-version: ${TRIAGE_PROMPT_VERSION:triage-v1}
+  confidence-threshold: ${TRIAGE_CONFIDENCE_THRESHOLD:0.70}
+  model-timeout-ms: ${TRIAGE_MODEL_TIMEOUT_MS:15000}
+  max-output-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
+  input-cost-per-1k-usd: ${TRIAGE_INPUT_COST_PER_1K_USD:0.00015}
+  output-cost-per-1k-usd: ${TRIAGE_OUTPUT_COST_PER_1K_USD:0.00060}
+  intake-api-key: ${INTAKE_API_KEY:local-intake-key}
+  agent-api-key: ${AGENT_API_KEY:local-agent-key}
+  intake-rate-limit-per-minute: ${INTAKE_RATE_LIMIT_PER_MINUTE:60}
