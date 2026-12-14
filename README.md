@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-blue)
-![Coverage](https://img.shields.io/badge/coverage-COVERAGE_PCT%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A Spring Boot service that classifies and prioritizes incoming broadband support tickets with an LLM, routes them to the right support queue with an agent-approvable draft reply, and falls back to deterministic rules when the model is unsure or unavailable.
@@ -104,7 +104,7 @@ The keyword rules score 100% on the core set, so there it only proves the fallba
 
 - **Runtime:** Java 21, Spring Boot 3.4, Spring AI 1.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
 - **Data:** PostgreSQL 16, Spring Data JPA, Flyway
-- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo, dual-mode eval harness (60-ticket core set + 20-ticket hard set)
+- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.0% instruction and 87.5% branch coverage in CI on 2026-12-14; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
 - **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
 - **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`)
 
