@@ -63,16 +63,21 @@ Open `http://localhost:8080/` for the Agent Queue UI (pre-configured with the lo
 
 ## Evaluation & Quality Numbers
 
-Evaluated on 60 labeled synthetic Swanvik Broadband tickets (`src/test/resources/evals/tickets-60.json`, including vulnerable P1 outages and prompt-injection attempts; measured 2026-12-14):
+Two labeled sets of synthetic Swanvik Broadband tickets in `src/test/resources/evals/`:
 
-| Provider / Model | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket |
-|---|---|---|---|---|---|
-| `fake-triage-v1` (CI baseline via `mvn verify`) | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 8 ms | $0.000111 (est.) |
-| Azure OpenAI (`gpt-6.2-sol-2026-11-17` via `mvn test -Plive-eval`) | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2513 ms | $0.000132* |
+- **Core set** (`tickets-60.json`, 60 tickets): one clear example of each category, vulnerable-customer P1 outages and prompt-injection attempts. A regression gate in CI.
+- **Hard set** (`tickets-hard-20.json`, 20 tickets): paraphrased outages with no obvious keywords, misleading words ("not cancelling", "thanks for fixing the outage"), mixed intents and an injection attempt. It shows where keyword rules stop working and the model has to.
 
-*\*Estimated using configured token rates (`$0.00015` / 1k input tokens, `$0.00060` / 1k output tokens).*
+| Classifier | Set | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket | Measured |
+|---|---|---|---|---|---|---|---|
+| Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Core | 100.0% (60/60) | 100.0% (12/12) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
+| Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Hard | 5.0% (1/20) | 0.0% (0/6) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Core | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2513 ms | not priced* | 2026-12-14 |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Hard | not run yet | not run yet | | | | |
 
-Coverage gate: JaCoCo enforces `>= 80%` instruction coverage and `>= 75%` branch coverage on every CI run (`mvn verify`).
+The core set was written alongside the keyword rules, so the baseline's 100% there only proves the fallback and the P1 guardrail work; the hard set is the fairer test of a classifier.
+
+*\*The live run priced tokens at the default rates in `.env.example`, which are not this model's prices, so its cost is left out until a rerun with `TRIAGE_INPUT_COST_PER_1K_USD` and `TRIAGE_OUTPUT_COST_PER_1K_USD` set to the deployment's prices.*
 
 ## Tech Stack
 

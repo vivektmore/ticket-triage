@@ -5,7 +5,8 @@ import com.swanvik.tickettriage.domain.TriageDecision;
 import java.util.Locale;
 
 /**
- * Deterministic zero-key model client for CI, tests, and offline local execution.
+ * Zero-key stand-in for a model in CI, tests and offline local runs. It answers with the keyword rules, so anything
+ * measured through it is the keyword-rules baseline, not model quality.
  */
 public class FakeTriageClient implements TriageModelClient {
 
