@@ -57,17 +57,19 @@ Open `http://localhost:8080/` for the Agent Queue UI (pre-configured with the lo
 
 ### Configuration
 
-`.env.example` lists every setting, and `compose.yaml` passes each one to the app. The app checks its settings at startup and refuses to start, naming the setting, when:
+`.env.example` lists every setting, and `compose.yaml` passes each one to the app. For a quick local start, `compose.yaml` fills in the sample keys and database password from `.env.example` when you leave them out; outside Compose, `application.yml` has no defaults for them. The app checks its settings at startup and refuses to start, naming the setting, when:
 
-- `INTAKE_API_KEY` or `AGENT_API_KEY` is missing (neither has a built-in default, and neither does `DB_PASSWORD`);
-- the sample keys from `.env.example` are used with a real model provider (`ollama` or `azure-openai`);
-- `TRIAGE_TOTAL_BUDGET_MS` is shorter than one `TRIAGE_MODEL_TIMEOUT_MS`.
+- `INTAKE_API_KEY` or `AGENT_API_KEY` is missing;
+- the sample keys from `.env.example` are used with `azure-openai` (they are accepted with the local `fake` and `ollama` providers);
+- `TRIAGE_TOTAL_BUDGET_MS` can't fit two `TRIAGE_MODEL_TIMEOUT_MS` plus `TRIAGE_RETRY_BACKOFF_MS`, so a timed-out call could never be retried.
+
+`DB_PASSWORD` is not checked at startup; a wrong or missing one shows up when the app first connects to Postgres.
 
 | Setting | Default | What it controls |
 |---|---|---|
 | `TRIAGE_MODEL_TIMEOUT_MS` | `15000` | Longest wait for one model call. |
 | `TRIAGE_RETRY_BACKOFF_MS` | `500` | Wait before the single retry. |
-| `TRIAGE_TOTAL_BUDGET_MS` | `20000` | Limit for all model attempts together; the retry is skipped if it could run past this. |
+| `TRIAGE_TOTAL_BUDGET_MS` | `31000` | Limit for all model attempts together; the retry is skipped if it could run past this. |
 | `TRIAGE_CONFIDENCE_THRESHOLD` | `0.70` | Below this, a ticket goes to `NEEDS_HUMAN`. |
 | `TRIAGE_INPUT_COST_PER_1K_USD` / `TRIAGE_OUTPUT_COST_PER_1K_USD` | `0.00015` / `0.00060` | Token prices used for the cost column in the audit log. Set them to your deployment's prices. |
 
