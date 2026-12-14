@@ -58,7 +58,7 @@ triage:
   confidence-threshold: ${TRIAGE_CONFIDENCE_THRESHOLD:0.70}
   model-timeout-ms: ${TRIAGE_MODEL_TIMEOUT_MS:15000}
   retry-backoff-ms: ${TRIAGE_RETRY_BACKOFF_MS:500}
-  total-budget-ms: ${TRIAGE_TOTAL_BUDGET_MS:20000}
+  total-budget-ms: ${TRIAGE_TOTAL_BUDGET_MS:31000}
   max-output-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
   input-cost-per-1k-usd: ${TRIAGE_INPUT_COST_PER_1K_USD:0.00015}
   output-cost-per-1k-usd: ${TRIAGE_OUTPUT_COST_PER_1K_USD:0.00060}

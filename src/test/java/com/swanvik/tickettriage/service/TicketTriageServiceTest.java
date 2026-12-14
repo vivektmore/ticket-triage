@@ -1,6 +1,7 @@
 package com.swanvik.tickettriage.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -30,10 +31,6 @@ import com.swanvik.tickettriage.web.dto.AgentReviewRequest;
 import com.swanvik.tickettriage.web.dto.TicketDetailResponse;
 import com.swanvik.tickettriage.web.dto.TicketIntakeRequest;
 import com.swanvik.tickettriage.web.dto.TicketResponse;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +38,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
 
 class TicketTriageServiceTest {
@@ -49,37 +48,9 @@ class TicketTriageServiceTest {
     private TriageAuditRepository auditRepository;
     private TriageModelClient modelClient;
     private TicketTriageService service;
-    private final MutableClock clock = new MutableClock();
     private final List<Long> sleeps = new ArrayList<>();
-
-    /** A clock the tests move forward by hand, to simulate slow model calls. */
-    private static final class MutableClock extends Clock {
-        private long millis = 1_000_000L;
-
-        void advance(long ms) {
-            millis += ms;
-        }
-
-        @Override
-        public long millis() {
-            return millis;
-        }
-
-        @Override
-        public Instant instant() {
-            return Instant.ofEpochMilli(millis);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-    }
+    /** Monotonic milliseconds the tests move forward by hand, to simulate slow model calls. */
+    private long nowMillis = 1_000_000L;
 
     @BeforeEach
     void setUp() {
@@ -111,24 +82,47 @@ class TicketTriageServiceTest {
     }
 
     private TicketTriageService serviceWith(TriageProperties props) {
+        return serviceWith(props, TransactionOperations.withoutTransaction());
+    }
+
+    private TicketTriageService serviceWith(TriageProperties props, TransactionOperations transactions) {
         return new TicketTriageService(
                 ticketRepository,
                 auditRepository,
                 modelClient,
                 props,
                 new ObjectMapper(),
-                TransactionOperations.withoutTransaction(),
-                clock,
+                transactions,
+                () -> nowMillis,
                 sleeps::add);
     }
 
-    @SuppressWarnings("unchecked")
     private List<TriageAuditEntity> savedAuditRows() {
+        return savedAuditBatches(1).get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<List<TriageAuditEntity>> savedAuditBatches(int expectedCalls) {
         ArgumentCaptor<Iterable<TriageAuditEntity>> captor = ArgumentCaptor.forClass(Iterable.class);
-        verify(auditRepository).saveAll(captor.capture());
-        List<TriageAuditEntity> rows = new ArrayList<>();
-        captor.getValue().forEach(rows::add);
-        return rows;
+        verify(auditRepository, times(expectedCalls)).saveAll(captor.capture());
+        List<List<TriageAuditEntity>> batches = new ArrayList<>();
+        for (Iterable<TriageAuditEntity> batch : captor.getAllValues()) {
+            List<TriageAuditEntity> rows = new ArrayList<>();
+            batch.forEach(rows::add);
+            batches.add(rows);
+        }
+        return batches;
+    }
+
+    /** Behaves like a pooled connection: refuses to start a transaction on an interrupted thread. */
+    private static final class InterruptSensitiveTransactions implements TransactionOperations {
+        @Override
+        public <T> T execute(TransactionCallback<T> action) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException("Interrupted during connection acquisition");
+            }
+            return action.doInTransaction(new SimpleTransactionStatus());
+        }
     }
 
     @Test
@@ -187,9 +181,9 @@ class TicketTriageServiceTest {
 
     @Test
     void skipsRetryWhenAnotherFullTimeoutWouldBreakTheTimeBudget() {
-        service = serviceWith(props(5000, 500, 8000));
+        service = serviceWith(props(5000, 500, 10500));
         when(modelClient.classify(anyString(), anyString())).thenAnswer(inv -> {
-            clock.advance(5000);
+            nowMillis += 5600; // the first attempt ran past its own timeout
             throw new ModelUnavailableException("timed out", new RuntimeException("timeout"));
         });
 
@@ -202,6 +196,54 @@ class TicketTriageServiceTest {
         assertThat(savedAuditRows())
                 .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
+    }
+
+    @Test
+    void retriesOnceAfterATimeoutWithTheDefaultTimings() {
+        service = serviceWith(props(15000, 500, 31000));
+        String validJson =
+                "{\"category\":\"OUTAGE\",\"priority\":\"P2\",\"sentiment\":\"FRUSTRATED\",\"confidence\":0.9,\"reasoning\":\"Offline\",\"draftReply\":\"Checking your line.\"}";
+        when(modelClient.classify(anyString(), anyString()))
+                .thenAnswer(inv -> {
+                    nowMillis += 15000;
+                    throw new ModelUnavailableException("timed out", new RuntimeException("timeout"));
+                })
+                .thenReturn(new ModelResult(validJson, "test-model", 100, 20, 40L));
+
+        TicketResponse response = service.intake(new TicketIntakeRequest(
+                "TKT-TIMEOUT-1", "max.ito@example.com", "No internet", "Offline since morning.", false));
+
+        assertThat(response.fallbackUsed()).isFalse();
+        assertThat(sleeps).containsExactly(500L);
+        verify(modelClient, times(2)).classify(anyString(), anyString());
+    }
+
+    @Test
+    void rejectsABudgetThatCannotFitARetryAfterATimeout() {
+        assertThatThrownBy(() -> props(15000, 500, 20000))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("TRIAGE_TOTAL_BUDGET_MS");
+    }
+
+    @Test
+    void keepsTheTicketAndTheInterruptFlagWhenTheRequestThreadIsInterrupted() {
+        service = serviceWith(props(5000, 0, 12000), new InterruptSensitiveTransactions());
+        when(modelClient.classify(anyString(), anyString())).thenAnswer(inv -> {
+            Thread.currentThread().interrupt();
+            throw new ModelUnavailableException("interrupted", new InterruptedException());
+        });
+
+        try {
+            TicketResponse response = service.intake(new TicketIntakeRequest(
+                    "TKT-INT-1", "kai.lund@example.com", "No internet", "Router offline.", false));
+
+            assertThat(response.fallbackUsed()).isTrue();
+            verify(modelClient, times(1)).classify(anyString(), anyString());
+            verify(ticketRepository).saveAndFlush(any(TicketEntity.class));
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted(); // don't leak the flag into other tests
+        }
     }
 
     @Test
@@ -235,6 +277,10 @@ class TicketTriageServiceTest {
                 new TicketIntakeRequest("TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false));
 
         assertThat(response.duplicateIntake()).isTrue();
+        // The losing request's model calls were still made and paid for, so they are logged on their own.
+        List<List<TriageAuditEntity>> batches = savedAuditBatches(2);
+        assertThat(batches.get(1)).extracting(TriageAuditEntity::getOutcome).containsExactly(AuditOutcome.SUCCESS);
+        assertThat(batches.get(1).get(0)).isNotSameAs(batches.get(0).get(0));
     }
 
     @Test
@@ -257,10 +303,21 @@ class TicketTriageServiceTest {
     }
 
     @Test
-    void rejectsATotalBudgetShorterThanOneModelTimeout() {
-        assertThatThrownBy(() -> props(5000, 0, 4000))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("TRIAGE_TOTAL_BUDGET_MS");
+    void allowsSampleKeysWithLocalOllama() {
+        assertThatCode(() -> new TriageProperties(
+                        "ollama",
+                        "triage-v1",
+                        0.70,
+                        15000,
+                        500,
+                        31000,
+                        512,
+                        0.00015,
+                        0.00060,
+                        "local-intake-key",
+                        "local-agent-key",
+                        60))
+                .doesNotThrowAnyException();
     }
 
     @Test

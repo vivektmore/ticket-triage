@@ -85,6 +85,22 @@ public class TriageAuditEntity {
         this.createdAt = Instant.now();
     }
 
+    /** A new, unsaved row with the same content; used when an earlier insert of this row was rolled back. */
+    public TriageAuditEntity copyWithoutId() {
+        return new TriageAuditEntity(
+                externalTicketId,
+                attemptNumber,
+                actor,
+                promptVersion,
+                outcome,
+                fallbackUsed,
+                latencyMs,
+                promptTokens,
+                completionTokens,
+                costUsd,
+                detail);
+    }
+
     public Long getId() {
         return id;
     }

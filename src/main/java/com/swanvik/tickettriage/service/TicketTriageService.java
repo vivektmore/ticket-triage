@@ -27,11 +27,11 @@ import com.swanvik.tickettriage.web.dto.TicketResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -56,7 +56,7 @@ public class TicketTriageService {
     private final TriageProperties properties;
     private final ObjectMapper objectMapper;
     private final TransactionOperations transactions;
-    private final Clock clock;
+    private final LongSupplier monotonicMillis;
     private final Sleeper sleeper;
     private final String systemPrompt;
 
@@ -81,7 +81,7 @@ public class TicketTriageService {
                 properties,
                 objectMapper,
                 transactions,
-                Clock.systemUTC(),
+                () -> System.nanoTime() / 1_000_000L,
                 TicketTriageService::sleepQuietly);
     }
 
@@ -92,7 +92,7 @@ public class TicketTriageService {
             TriageProperties properties,
             ObjectMapper objectMapper,
             TransactionOperations transactions,
-            Clock clock,
+            LongSupplier monotonicMillis,
             Sleeper sleeper) {
         this.ticketRepository = ticketRepository;
         this.auditRepository = auditRepository;
@@ -100,7 +100,7 @@ public class TicketTriageService {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.transactions = transactions;
-        this.clock = clock;
+        this.monotonicMillis = monotonicMillis;
         this.sleeper = sleeper;
         this.systemPrompt = loadPrompt(properties.promptVersion());
     }
@@ -111,6 +111,7 @@ public class TicketTriageService {
      */
     public TicketResponse intake(TicketIntakeRequest request) {
         MDC.put("externalTicketId", request.externalTicketId());
+        boolean interrupted = false;
         try {
             Optional<TicketEntity> existing = ticketRepository.findByExternalTicketId(request.externalTicketId());
             if (existing.isPresent()) {
@@ -155,6 +156,9 @@ public class TicketTriageService {
                     decision.draftReply(),
                     fallbackUsed);
 
+            // An interrupt (shutdown, cancelled request) during the model call or backoff must not lose the
+            // ticket: clear the flag so the database work can run, and restore it once the ticket is stored.
+            interrupted = Thread.interrupted();
             TicketEntity saved;
             try {
                 saved = transactions.execute(tx -> {
@@ -162,8 +166,10 @@ public class TicketTriageService {
                     return ticketRepository.saveAndFlush(ticket);
                 });
             } catch (DataIntegrityViolationException ex) {
-                // A concurrent delivery of the same ticket won the insert; answer as a duplicate.
+                // A concurrent delivery of the same ticket won the insert, and our audit rows were rolled back
+                // with it. The model calls were still made and paid for, so log them on their own.
                 log.info("Concurrent duplicate intake; returning the stored ticket");
+                saveAuditRowsAlone(auditRows);
                 return ticketRepository
                         .findByExternalTicketId(request.externalTicketId())
                         .map(stored -> TicketResponse.from(stored, true))
@@ -179,6 +185,9 @@ public class TicketTriageService {
                     fallbackUsed);
             return TicketResponse.from(saved, false);
         } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
             MDC.remove("externalTicketId");
         }
     }
@@ -191,11 +200,15 @@ public class TicketTriageService {
     private TriageDecision classifyWithModel(TicketIntakeRequest request, List<TriageAuditEntity> auditRows) {
         String baseUserMessage = formatUserMessage(request);
         String userMessage = baseUserMessage;
-        long startedAt = clock.millis();
+        long startedAt = monotonicMillis.getAsLong();
 
         for (int attempt = 1; attempt <= MAX_MODEL_ATTEMPTS; attempt++) {
             if (attempt > 1) {
-                long elapsed = clock.millis() - startedAt;
+                if (Thread.currentThread().isInterrupted()) {
+                    log.warn("Skipping model retry: request thread was interrupted");
+                    return null;
+                }
+                long elapsed = monotonicMillis.getAsLong() - startedAt;
                 if (elapsed + properties.retryBackoffMs() + properties.modelTimeoutMs() > properties.totalBudgetMs()) {
                     log.warn(
                             "Skipping model retry: {} ms used of the {} ms budget",
@@ -249,6 +262,16 @@ public class TicketTriageService {
             }
         }
         return null;
+    }
+
+    private void saveAuditRowsAlone(List<TriageAuditEntity> rolledBackRows) {
+        List<TriageAuditEntity> fresh =
+                rolledBackRows.stream().map(TriageAuditEntity::copyWithoutId).toList();
+        try {
+            transactions.executeWithoutResult(tx -> auditRepository.saveAll(fresh));
+        } catch (RuntimeException ex) {
+            log.warn("Could not log the model calls of a concurrent duplicate intake: {}", ex.getMessage());
+        }
     }
 
     private TriageAuditEntity failedAttempt(
