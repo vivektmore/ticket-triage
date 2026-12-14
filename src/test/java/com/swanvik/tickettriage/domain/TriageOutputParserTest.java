@@ -35,7 +35,8 @@ class TriageOutputParserTest {
 
     @Test
     void rejectsInvalidEnumValue() {
-        String raw = "{\"category\":\"UNKNOWN_CAT\",\"priority\":\"P1\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
+        String raw =
+                "{\"category\":\"UNKNOWN_CAT\",\"priority\":\"P1\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
 
         assertThatThrownBy(() -> TriageOutputParser.parseAndValidate(raw, objectMapper))
                 .isInstanceOf(InvalidTriageOutputException.class)
@@ -44,7 +45,8 @@ class TriageOutputParserTest {
 
     @Test
     void rejectsOutOfRangeConfidence() {
-        String raw = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":1.5,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
+        String raw =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":1.5,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
 
         assertThatThrownBy(() -> TriageOutputParser.parseAndValidate(raw, objectMapper))
                 .isInstanceOf(InvalidTriageOutputException.class)
@@ -67,17 +69,20 @@ class TriageOutputParserTest {
                 .isInstanceOf(InvalidTriageOutputException.class)
                 .hasMessageContaining("JSON object");
 
-        String stringConfidence = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":\"high\",\"reasoning\":\"x\",\"draftReply\":\"y\"}";
+        String stringConfidence =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":\"high\",\"reasoning\":\"x\",\"draftReply\":\"y\"}";
         assertThatThrownBy(() -> TriageOutputParser.parseAndValidate(stringConfidence, objectMapper))
                 .isInstanceOf(InvalidTriageOutputException.class)
                 .hasMessageContaining("number");
 
-        String negativeConfidence = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":-0.1,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
+        String negativeConfidence =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":-0.1,\"reasoning\":\"x\",\"draftReply\":\"y\"}";
         assertThatThrownBy(() -> TriageOutputParser.parseAndValidate(negativeConfidence, objectMapper))
                 .isInstanceOf(InvalidTriageOutputException.class)
                 .hasMessageContaining("0.0 and 1.0");
 
-        String blankReasoning = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.8,\"reasoning\":\"   \",\"draftReply\":\"y\"}";
+        String blankReasoning =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.8,\"reasoning\":\"   \",\"draftReply\":\"y\"}";
         assertThatThrownBy(() -> TriageOutputParser.parseAndValidate(blankReasoning, objectMapper))
                 .isInstanceOf(InvalidTriageOutputException.class)
                 .hasMessageContaining("reasoning");
@@ -89,8 +94,7 @@ class TriageOutputParserTest {
         String longReasoning = "r".repeat(600);
         String validLong = String.format(
                 "{\"category\":\"OTHER\",\"priority\":\"P4\",\"sentiment\":\"POSITIVE\",\"confidence\":0.85,\"reasoning\":\"%s\",\"draftReply\":\"Thanks\"}",
-                longReasoning
-        );
+                longReasoning);
         TriageDecision decision = TriageOutputParser.parseAndValidate(validLong, objectMapper);
         assertThat(decision.reasoning()).hasSize(500);
     }

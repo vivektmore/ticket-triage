@@ -23,13 +23,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
-@TestPropertySource(properties = {
-        "triage.llm-provider=fake",
-        "spring.ai.model.chat=none",
-        "triage.intake-api-key=test-intake-key",
-        "triage.agent-api-key=test-agent-key",
-        "triage.intake-rate-limit-per-minute=100"
-})
+@TestPropertySource(
+        properties = {
+            "triage.llm-provider=fake",
+            "spring.ai.model.chat=none",
+            "triage.intake-api-key=test-intake-key",
+            "triage.agent-api-key=test-agent-key",
+            "triage.intake-rate-limit-per-minute=100"
+        })
 class TicketIntakeIntegrationTest {
 
     @Container
@@ -108,8 +109,7 @@ class TicketIntakeIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
 
-        mockMvc.perform(get("/v3/api-docs"))
-                .andExpect(status().isOk());
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 
     @Test
@@ -120,13 +120,13 @@ class TicketIntakeIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Missing API Key"));
 
         // Wrong scope -> 403
-        mockMvc.perform(get("/api/v1/tickets")
-                        .header("X-API-Key", "test-intake-key"))
+        mockMvc.perform(get("/api/v1/tickets").header("X-API-Key", "test-intake-key"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.title").value("Insufficient Scope"));
 
         // Invalid payload -> 400
-        String badPayload = "{\"externalTicketId\":\"\",\"customerEmail\":\"bad-email\",\"subject\":\"\",\"body\":\"\"}";
+        String badPayload =
+                "{\"externalTicketId\":\"\",\"customerEmail\":\"bad-email\",\"subject\":\"\",\"body\":\"\"}";
         mockMvc.perform(post("/api/v1/tickets")
                         .header("X-API-Key", "test-intake-key")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,8 +145,7 @@ class TicketIntakeIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Bad Request"));
 
         // Missing ticket -> 404
-        mockMvc.perform(get("/api/v1/tickets/UNKNOWN-999")
-                        .header("X-API-Key", "test-agent-key"))
+        mockMvc.perform(get("/api/v1/tickets/UNKNOWN-999").header("X-API-Key", "test-agent-key"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Ticket Not Found"));
     }

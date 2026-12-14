@@ -87,8 +87,7 @@ public class TicketEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected TicketEntity() {
-    }
+    protected TicketEntity() {}
 
     public TicketEntity(
             String externalTicketId,
@@ -104,8 +103,7 @@ public class TicketEntity {
             double confidence,
             String reasoning,
             String draftReply,
-            boolean fallbackUsed
-    ) {
+            boolean fallbackUsed) {
         Instant now = Instant.now();
         this.externalTicketId = externalTicketId;
         this.customerEmail = customerEmail;
@@ -137,8 +135,7 @@ public class TicketEntity {
             TicketCategory overrideCategory,
             TicketPriority overridePriority,
             TeamQueue overrideTeamQueue,
-            String notes
-    ) {
+            String notes) {
         boolean overridden = false;
         if (overrideCategory != null && overrideCategory != this.category) {
             this.category = overrideCategory;
@@ -166,24 +163,83 @@ public class TicketEntity {
         return overridden;
     }
 
-    public Long getId() { return id; }
-    public String getExternalTicketId() { return externalTicketId; }
-    public String getCustomerEmail() { return customerEmail; }
-    public String getSubject() { return subject; }
-    public String getBody() { return body; }
-    public boolean isVulnerableCustomer() { return vulnerableCustomer; }
-    public TicketCategory getCategory() { return category; }
-    public TicketPriority getPriority() { return priority; }
-    public CustomerSentiment getSentiment() { return sentiment; }
-    public TeamQueue getTeamQueue() { return teamQueue; }
-    public TicketStatus getStatus() { return status; }
-    public double getConfidence() { return confidence; }
-    public String getReasoning() { return reasoning; }
-    public String getDraftReply() { return draftReply; }
-    public boolean isFallbackUsed() { return fallbackUsed; }
-    public String getReviewedBy() { return reviewedBy; }
-    public String getReviewNotes() { return reviewNotes; }
-    public Instant getReviewedAt() { return reviewedAt; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getExternalTicketId() {
+        return externalTicketId;
+    }
+
+    public String getCustomerEmail() {
+        return customerEmail;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public String getBody() {
+        return body;
+    }
+
+    public boolean isVulnerableCustomer() {
+        return vulnerableCustomer;
+    }
+
+    public TicketCategory getCategory() {
+        return category;
+    }
+
+    public TicketPriority getPriority() {
+        return priority;
+    }
+
+    public CustomerSentiment getSentiment() {
+        return sentiment;
+    }
+
+    public TeamQueue getTeamQueue() {
+        return teamQueue;
+    }
+
+    public TicketStatus getStatus() {
+        return status;
+    }
+
+    public double getConfidence() {
+        return confidence;
+    }
+
+    public String getReasoning() {
+        return reasoning;
+    }
+
+    public String getDraftReply() {
+        return draftReply;
+    }
+
+    public boolean isFallbackUsed() {
+        return fallbackUsed;
+    }
+
+    public String getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public String getReviewNotes() {
+        return reviewNotes;
+    }
+
+    public Instant getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
 }

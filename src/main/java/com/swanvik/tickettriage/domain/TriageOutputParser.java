@@ -10,8 +10,7 @@ import java.util.Locale;
  */
 public final class TriageOutputParser {
 
-    private TriageOutputParser() {
-    }
+    private TriageOutputParser() {}
 
     public static TriageDecision parseAndValidate(String rawResponse, ObjectMapper objectMapper) {
         if (rawResponse == null || rawResponse.isBlank()) {

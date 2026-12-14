@@ -51,8 +51,7 @@ public class TicketController {
             @RequestParam(required = false) TicketStatus status,
             @RequestParam(required = false) TeamQueue teamQueue,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "25") int size
-    ) {
+            @RequestParam(defaultValue = "25") int size) {
         return triageService.listTickets(status, teamQueue, page, size);
     }
 
@@ -65,9 +64,7 @@ public class TicketController {
     @PostMapping("/api/v1/tickets/{externalTicketId}/review")
     @Operation(summary = "Approve, reject, edit reply, or override classification (requires AGENT_API_KEY)")
     public TicketDetailResponse reviewTicket(
-            @PathVariable String externalTicketId,
-            @Valid @RequestBody AgentReviewRequest request
-    ) {
+            @PathVariable String externalTicketId, @Valid @RequestBody AgentReviewRequest request) {
         return triageService.reviewTicket(externalTicketId, request);
     }
 }

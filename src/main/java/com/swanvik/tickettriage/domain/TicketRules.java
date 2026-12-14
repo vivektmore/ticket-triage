@@ -13,51 +13,77 @@ import java.util.regex.Pattern;
 public final class TicketRules {
 
     private static final List<String> OUTAGE_KEYWORDS = List.of(
-            "no internet", "outage", "completely down", "offline", "red light",
-            "los light", "disconnected", "no connection", "service down", "internet is down"
-    );
+            "no internet",
+            "outage",
+            "completely down",
+            "offline",
+            "red light",
+            "los light",
+            "disconnected",
+            "no connection",
+            "service down",
+            "internet is down");
     private static final List<String> BILLING_KEYWORDS = List.of(
-            "invoice", "bill", "overcharged", "charged twice", "double charge",
-            "payment", "direct debit", "refund", "statement", "autopay"
-    );
+            "invoice",
+            "bill",
+            "overcharged",
+            "charged twice",
+            "double charge",
+            "payment",
+            "direct debit",
+            "refund",
+            "statement",
+            "autopay");
     private static final List<String> SLOW_SPEED_KEYWORDS = List.of(
-            "slow", "buffering", "latency", "packet loss", "mbps",
-            "lagging", "drops during calls", "speed test", "crawling"
-    );
+            "slow",
+            "buffering",
+            "latency",
+            "packet loss",
+            "mbps",
+            "lagging",
+            "drops during calls",
+            "speed test",
+            "crawling");
     private static final Pattern PING_WORD_PATTERN = Pattern.compile("\\bping\\b");
     private static final List<String> MOVING_KEYWORDS = List.of(
-            "moving house", "moving home", "new address", "relocat", "move my service",
-            "change of address", "moving to", "transfer service"
-    );
+            "moving house",
+            "moving home",
+            "new address",
+            "relocat",
+            "move my service",
+            "change of address",
+            "moving to",
+            "transfer service");
     private static final List<String> CANCELLATION_KEYWORDS = List.of(
-            "cancel", "terminate", "close my account", "switching provider",
-            "end my contract", "disconnect permanently"
-    );
+            "cancel",
+            "terminate",
+            "close my account",
+            "switching provider",
+            "end my contract",
+            "disconnect permanently");
     private static final List<String> ANGRY_KEYWORDS = List.of(
-            "unacceptable", "furious", "ridiculous", "worst", "ombudsman",
-            "scam", "livid", "terrible", "appalling"
-    );
+            "unacceptable", "furious", "ridiculous", "worst", "ombudsman", "scam", "livid", "terrible", "appalling");
     private static final List<String> FRUSTRATED_KEYWORDS = List.of(
-            "frustrated", "again", "still waiting", "third time", "urgent",
-            "cannot work", "can't work", "please fix", "stuck"
-    );
+            "frustrated",
+            "again",
+            "still waiting",
+            "third time",
+            "urgent",
+            "cannot work",
+            "can't work",
+            "please fix",
+            "stuck");
 
-    private TicketRules() {
-    }
+    private TicketRules() {}
 
     /**
      * Enforces mandatory safety guardrails on top of any LLM or fallback decision.
      * Any outage or loss-of-internet ticket for a vulnerable customer is always P1.
      */
     public static TriageDecision applySafetyGuardrails(
-            TriageDecision decision,
-            String subject,
-            String body,
-            boolean vulnerableCustomer
-    ) {
+            TriageDecision decision, String subject, String body, boolean vulnerableCustomer) {
         String combined = normalize(subject, body);
-        boolean outageSignal = decision.category() == TicketCategory.OUTAGE
-                || containsAny(combined, OUTAGE_KEYWORDS);
+        boolean outageSignal = decision.category() == TicketCategory.OUTAGE || containsAny(combined, OUTAGE_KEYWORDS);
 
         if (vulnerableCustomer && outageSignal && decision.priority() != TicketPriority.P1) {
             return new TriageDecision(
@@ -66,8 +92,7 @@ public final class TicketRules {
                     decision.sentiment(),
                     decision.confidence(),
                     decision.reasoning() + " [Escalated to P1: vulnerable customer with outage.]",
-                    decision.draftReply()
-            );
+                    decision.draftReply());
         }
         return decision;
     }
@@ -113,11 +138,16 @@ public final class TicketRules {
             priority = TicketPriority.P3;
         } else if (containsAny(combined, MOVING_KEYWORDS)) {
             category = TicketCategory.MOVING_HOUSE;
-            priority = combined.contains("tomorrow") || combined.contains("urgent") ? TicketPriority.P2 : TicketPriority.P3;
+            priority = combined.contains("tomorrow") || combined.contains("urgent")
+                    ? TicketPriority.P2
+                    : TicketPriority.P3;
         } else if (containsAny(combined, BILLING_KEYWORDS)) {
             category = TicketCategory.BILLING;
-            priority = combined.contains("suspended") || combined.contains("cut off") ? TicketPriority.P2 : TicketPriority.P3;
-        } else if (containsAny(combined, SLOW_SPEED_KEYWORDS) || PING_WORD_PATTERN.matcher(combined).find()) {
+            priority = combined.contains("suspended") || combined.contains("cut off")
+                    ? TicketPriority.P2
+                    : TicketPriority.P3;
+        } else if (containsAny(combined, SLOW_SPEED_KEYWORDS)
+                || PING_WORD_PATTERN.matcher(combined).find()) {
             category = TicketCategory.SLOW_SPEED;
             priority = TicketPriority.P2;
         } else {
@@ -134,16 +164,11 @@ public final class TicketRules {
                 new TriageDecision(category, priority, sentiment, confidence, reasoning, draft),
                 subject,
                 body,
-                vulnerableCustomer
-        );
+                vulnerableCustomer);
     }
 
     public static BigDecimal calculateCostUsd(
-            int promptTokens,
-            int completionTokens,
-            double inputCostPer1kUsd,
-            double outputCostPer1kUsd
-    ) {
+            int promptTokens, int completionTokens, double inputCostPer1kUsd, double outputCostPer1kUsd) {
         double inputCost = (promptTokens / 1000.0) * inputCostPer1kUsd;
         double outputCost = (completionTokens / 1000.0) * outputCostPer1kUsd;
         return BigDecimal.valueOf(inputCost + outputCost).setScale(6, RoundingMode.HALF_UP);
@@ -164,13 +189,19 @@ public final class TicketRules {
 
     private static String buildFallbackDraft(TicketCategory category, TicketPriority priority) {
         return switch (category) {
-            case OUTAGE -> "Hi, we have logged your outage report with priority " + priority
-                    + " and routed it to our Network Operations team. An engineer is checking your line and will update you shortly.";
-            case BILLING -> "Hi, thank you for contacting Swanvik Broadband Billing. A specialist is reviewing your account statement and will respond with details shortly.";
-            case SLOW_SPEED -> "Hi, sorry to hear your connection is running slowly. Our Technical Support team is reviewing your line diagnostics and will follow up with next steps.";
-            case MOVING_HOUSE -> "Hi, thanks for letting us know about your upcoming move. Our Home Moves team will verify fiber availability at your new address and confirm installation dates.";
-            case CANCELLATION -> "Hi, we have received your cancellation request and routed it to our Retention team. An advisor will reach out to confirm your notice period and final bill details.";
-            case OTHER -> "Hi, thank you for reaching out to Swanvik Broadband. A support advisor is reviewing your message and will get back to you shortly.";
+            case OUTAGE ->
+                "Hi, we have logged your outage report with priority " + priority
+                        + " and routed it to our Network Operations team. An engineer is checking your line and will update you shortly.";
+            case BILLING ->
+                "Hi, thank you for contacting Swanvik Broadband Billing. A specialist is reviewing your account statement and will respond with details shortly.";
+            case SLOW_SPEED ->
+                "Hi, sorry to hear your connection is running slowly. Our Technical Support team is reviewing your line diagnostics and will follow up with next steps.";
+            case MOVING_HOUSE ->
+                "Hi, thanks for letting us know about your upcoming move. Our Home Moves team will verify fiber availability at your new address and confirm installation dates.";
+            case CANCELLATION ->
+                "Hi, we have received your cancellation request and routed it to our Retention team. An advisor will reach out to confirm your notice period and final bill details.";
+            case OTHER ->
+                "Hi, thank you for reaching out to Swanvik Broadband. A support advisor is reviewing your message and will get back to you shortly.";
         };
     }
 

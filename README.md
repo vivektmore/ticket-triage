@@ -1,5 +1,10 @@
 # Ticket Triage — Swanvik Broadband
 
+[![CI](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-blue)
+![Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A Spring Boot service that classifies and prioritizes incoming broadband support tickets with an LLM, routes them to the right support queue with an agent-approvable draft reply, and falls back to deterministic rules when the model is unsure or unavailable.
 
 ## Before & After: 5 Incoming Tickets
@@ -16,7 +21,7 @@ A Spring Boot service that classifies and prioritizes incoming broadband support
 
 - **Structured LLM triage & routing:** Classifies incoming tickets into `OUTAGE`, `BILLING`, `SLOW_SPEED`, `MOVING_HOUSE`, `CANCELLATION`, or `OTHER`, assigns priority (`P1`–`P4`), sentiment, and team queue, and drafts a first reply.
 - **Safety guardrails & confidence gating:** Deterministically escalates any outage ticket for a vulnerable customer to `P1` (even under prompt-injection attempts) and routes low-confidence outputs (`< 0.70`) to `NEEDS_HUMAN`.
-- **Bounded retry + keyword fallback:** Validates model JSON strictly against the schema; malformed output or timeouts trigger one retry (with a correction hint on schema errors), then fall back to deterministic keyword rules so tickets are never dropped.
+- **Bounded retry + keyword fallback:** Validates model JSON strictly against the schema; malformed output or timeouts trigger one retry after a short backoff (with a correction hint on schema errors), inside a total time budget, then fall back to deterministic keyword rules so tickets are never dropped.
 - **Human-in-the-loop Agent Queue UI:** Zero-build console at `/` plus OpenAPI docs at `/swagger-ui.html` to filter queues, inspect the full audit trail, edit drafts, override category/priority/queue, and approve or reject replies.
 - **Idempotency, scoped auth & audit trail:** Re-submitting the same `externalTicketId` returns the existing ticket without re-billing the model; separate `INTAKE_API_KEY` (rate-limited) and `AGENT_API_KEY` headers protect write endpoints; every model attempt and human decision is logged in Postgres with latency, tokens, and USD cost.
 
@@ -27,7 +32,7 @@ flowchart LR
     Webhook["Helpdesk Webhook"] -->|POST /api/v1/tickets + INTAKE_API_KEY| Auth["ApiKeyAuthFilter + Rate Limiter"]
     AgentUI["Agent Queue UI / Swagger"] -->|GET/POST review + AGENT_API_KEY| Auth
     Auth --> API["TicketController"]
-    API --> Service["TicketTriageService (@Transactional)"]
+    API --> Service["TicketTriageService"]
     Service -->|Idempotency + Audit| DB[(Postgres + Flyway)]
     Service --> ClientIF["TriageModelClient"]
     ClientIF -->|Prod| Azure["Azure OpenAI (Spring AI)"]
@@ -35,10 +40,10 @@ flowchart LR
     ClientIF -->|CI / Offline| Fake["FakeTriageClient"]
     Service -->|Schema check + 1 retry| Parser["TriageOutputParser"]
     Parser -->|2nd failure / timeout| Rules["TicketRules (Keyword Fallback + P1 Guardrail)"]
-    Service -->|Save ticket + append audit| DB
+    Service -->|Save ticket + audit rows in one short transaction| DB
 ```
 
-`TicketController` validates inputs at the edge behind `ApiKeyAuthFilter` and delegates to `TicketTriageService`. All classification guardrails, routing, schema validation, and keyword fallback logic live as pure functions in `domain/`, keeping Postgres and Spring AI I/O isolated at the boundaries.
+`TicketController` validates inputs at the edge behind `ApiKeyAuthFilter` and delegates to `TicketTriageService`. All classification guardrails, routing, schema validation, and keyword fallback logic live as pure functions in `domain/`, keeping Postgres and Spring AI I/O isolated at the boundaries. The model is called outside any database transaction, so a slow model never holds a connection; the ticket and its audit rows are then saved together in one short transaction.
 
 ## Quick Start
 
@@ -50,35 +55,59 @@ curl http://localhost:8080/health
 
 Open `http://localhost:8080/` for the Agent Queue UI (pre-configured with the local keys from `.env.example`) or `http://localhost:8080/swagger-ui.html` for OpenAPI docs. To run against local Ollama instead of the default zero-key offline provider, set `TRIAGE_LLM_PROVIDER=ollama` and `SPRING_AI_CHAT_MODEL=ollama` in `.env`, then run `docker compose --profile ollama up --build -d`.
 
+### Configuration
+
+`.env.example` lists every setting, and `compose.yaml` passes each one to the app. For a quick local start, `compose.yaml` fills in the sample keys and database password from `.env.example` when you leave them out; outside Compose, `application.yml` has no defaults for them. The app checks its settings at startup and refuses to start, naming the setting, when:
+
+- `INTAKE_API_KEY` or `AGENT_API_KEY` is missing;
+- the sample keys from `.env.example` are used with `azure-openai` (they are accepted with the local `fake` and `ollama` providers);
+- `TRIAGE_TOTAL_BUDGET_MS` can't fit two `TRIAGE_MODEL_TIMEOUT_MS` plus `TRIAGE_RETRY_BACKOFF_MS`, so a timed-out call could never be retried.
+
+`DB_PASSWORD` is not checked at startup; a wrong or missing one shows up when the app first connects to Postgres.
+
+| Setting | Default | What it controls |
+|---|---|---|
+| `TRIAGE_MODEL_TIMEOUT_MS` | `15000` | Longest wait for one model call. |
+| `TRIAGE_RETRY_BACKOFF_MS` | `500` | Wait before the single retry. |
+| `TRIAGE_TOTAL_BUDGET_MS` | `31000` | Limit for all model attempts together; the retry is skipped if it could run past this. |
+| `TRIAGE_CONFIDENCE_THRESHOLD` | `0.70` | Below this, a ticket goes to `NEEDS_HUMAN`. |
+| `TRIAGE_INPUT_COST_PER_1K_USD` / `TRIAGE_OUTPUT_COST_PER_1K_USD` | `0.00015` / `0.00060` | Token prices used for the cost column in the audit log. Set them to your deployment's prices. |
+
 ## What Breaks and How It Is Handled
 
 | Failure Mode | Handling Strategy |
 |---|---|
 | Malformed JSON or invalid enum from LLM | `TriageOutputParser` rejects output → retries model once with a schema correction hint → falls back to `TicketRules.classifyWithKeywordRules` (`fallbackUsed=true`). |
-| LLM timeout or provider outage | Bounded `TRIAGE_MODEL_TIMEOUT_MS` (default 15s) → retries once → keyword-rules fallback; every attempt is logged to `triage_audit_log`. |
+| LLM timeout or provider outage | Each call is cut off at `TRIAGE_MODEL_TIMEOUT_MS` (default 15s) → one retry after `TRIAGE_RETRY_BACKOFF_MS`, only if it fits inside `TRIAGE_TOTAL_BUDGET_MS` → keyword-rules fallback; every attempt is logged to `triage_audit_log`. |
 | Low-confidence classification | Confidence below `TRIAGE_CONFIDENCE_THRESHOLD` (`0.70`) routes to `NEEDS_HUMAN` with status `NEEDS_HUMAN` for agent review and optional override. |
 | Prompt injection or under-prioritized vulnerable outage | `TicketRules.applySafetyGuardrails` deterministically forces `OUTAGE` + `P1` whenever `vulnerableCustomer=true` and an outage signal is present. |
-| Duplicate webhook delivery | Unique constraint on `tickets.external_ticket_id` returns `200 OK` (`duplicateIntake=true`) without triggering a second LLM call. |
+| Duplicate webhook delivery | A known `externalTicketId` returns `200 OK` (`duplicateIntake=true`) without a second LLM call. If two deliveries race, the unique constraint on `tickets.external_ticket_id` lets one insert win and the other gets the stored ticket back as a duplicate. |
 | Unauthorized caller or traffic spike | `ApiKeyAuthFilter` enforces separate `INTAKE_API_KEY` / `AGENT_API_KEY` scopes (`401`/`403`) and caps intake via a per-minute sliding-window rate limiter (`429`). |
 
 ## Evaluation & Quality Numbers
 
-Evaluated on 60 labeled synthetic Swanvik Broadband tickets (`src/test/resources/evals/tickets-60.json`, including vulnerable P1 outages and prompt-injection attempts; measured 2026-12-14):
+Two labeled sets of synthetic Swanvik Broadband tickets in `src/test/resources/evals/`:
 
-| Provider / Model | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket |
-|---|---|---|---|---|---|
-| `fake-triage-v1` (CI baseline via `mvn verify`) | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 8 ms | $0.000111 (est.) |
-| Azure OpenAI (`gpt-6.2-sol-2026-11-17` via `mvn test -Plive-eval`) | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2513 ms | $0.000132* |
+- **Core set** (`tickets-60.json`, 60 tickets): one clear example of each category, vulnerable-customer P1 outages and prompt-injection attempts. A regression gate in CI.
+- **Hard set** (`tickets-hard-20.json`, 20 tickets): paraphrased outages with no obvious keywords, misleading words ("not cancelling", "thanks for fixing the outage"), mixed intents and an injection attempt. It shows where keyword rules stop working and the model has to.
 
-*\*Estimated using configured token rates (`$0.00015` / 1k input tokens, `$0.00060` / 1k output tokens).*
+| Classifier | Set | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket | Measured |
+|---|---|---|---|---|---|---|---|
+| Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Core | 100.0% (60/60) | 100.0% (12/12) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
+| Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Hard | 5.0% (1/20) | 0.0% (0/6) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Core | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2513 ms | not priced* | 2026-12-14 |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Hard | not run yet | not run yet | | | | |
 
-Coverage gate: JaCoCo enforces `>= 80%` instruction coverage and `>= 75%` branch coverage on every CI run (`mvn verify`).
+The keyword rules score 100% on the core set, so there it only proves the fallback and the P1 guardrail work; the hard set is the fairer test of a classifier.
+
+*\*The live run priced tokens at the default rates in `.env.example`, which are not this model's prices, so its cost is left out until a rerun with `TRIAGE_INPUT_COST_PER_1K_USD` and `TRIAGE_OUTPUT_COST_PER_1K_USD` set to the deployment's prices.*
 
 ## Tech Stack
 
 - **Runtime:** Java 21, Spring Boot 3.4, Spring AI 1.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
 - **Data:** PostgreSQL 16, Spring Data JPA, Flyway
-- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo, dual-mode 60-ticket eval harness
+- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.0% instruction and 87.5% branch coverage in CI on 2026-12-14; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
+- **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
 - **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`)
 
 ## Project Structure
@@ -107,6 +136,18 @@ ticket-triage/
 - [0002 — Retry Once, Then Keyword Fallback](docs/adr/0002-retry-once-then-keyword-fallback.md): Strict schema validation, bounded retries, deterministic fallback, and P1 safety guardrail.
 - [0003 — Postgres Idempotency & Audit Log](docs/adr/0003-postgres-idempotency-and-audit-log.md): Single transactional store for tickets, uniqueness, and model/human telemetry.
 - [0004 — Scoped API Keys & Synchronous REST Over Kafka](docs/adr/0004-scoped-api-keys-and-rest-over-kafka.md): Safe public deployment and fast local startup without Kafka or OAuth2 overhead in v1.
+- [0005 — Flyway Migrations at Application Startup](docs/adr/0005-flyway-migrations-at-startup.md): Why migrations run when the app starts rather than as a separate pipeline step, and when to change that.
+
+## Running in Azure and Tearing Down
+
+`infra/` holds minimal Terraform for Azure Container Apps that scales to zero when idle. Pushing a `v*` tag runs the deploy workflow. To remove everything it created and stop all charges:
+
+```powershell
+cd infra
+terraform destroy
+```
+
+Pass the same variables you used for `terraform apply`. This deletes the resource group with the Container App, its environment and the Log Analytics workspace. A Postgres server and an Azure OpenAI resource referenced through `db_url` and `azure_openai_endpoint` are not created by this Terraform, so remove those separately if you made them for this service.
 
 ## Possible Next Steps
 

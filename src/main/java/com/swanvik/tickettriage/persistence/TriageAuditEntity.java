@@ -57,8 +57,7 @@ public class TriageAuditEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected TriageAuditEntity() {
-    }
+    protected TriageAuditEntity() {}
 
     public TriageAuditEntity(
             String externalTicketId,
@@ -71,8 +70,7 @@ public class TriageAuditEntity {
             int promptTokens,
             int completionTokens,
             BigDecimal costUsd,
-            String detail
-    ) {
+            String detail) {
         this.externalTicketId = externalTicketId;
         this.attemptNumber = attemptNumber;
         this.actor = actor;
@@ -87,17 +85,71 @@ public class TriageAuditEntity {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public String getExternalTicketId() { return externalTicketId; }
-    public int getAttemptNumber() { return attemptNumber; }
-    public String getActor() { return actor; }
-    public String getPromptVersion() { return promptVersion; }
-    public AuditOutcome getOutcome() { return outcome; }
-    public boolean isFallbackUsed() { return fallbackUsed; }
-    public long getLatencyMs() { return latencyMs; }
-    public int getPromptTokens() { return promptTokens; }
-    public int getCompletionTokens() { return completionTokens; }
-    public BigDecimal getCostUsd() { return costUsd; }
-    public String getDetail() { return detail; }
-    public Instant getCreatedAt() { return createdAt; }
+    /** A new, unsaved row with the same content; used when an earlier insert of this row was rolled back. */
+    public TriageAuditEntity copyWithoutId() {
+        return new TriageAuditEntity(
+                externalTicketId,
+                attemptNumber,
+                actor,
+                promptVersion,
+                outcome,
+                fallbackUsed,
+                latencyMs,
+                promptTokens,
+                completionTokens,
+                costUsd,
+                detail);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getExternalTicketId() {
+        return externalTicketId;
+    }
+
+    public int getAttemptNumber() {
+        return attemptNumber;
+    }
+
+    public String getActor() {
+        return actor;
+    }
+
+    public String getPromptVersion() {
+        return promptVersion;
+    }
+
+    public AuditOutcome getOutcome() {
+        return outcome;
+    }
+
+    public boolean isFallbackUsed() {
+        return fallbackUsed;
+    }
+
+    public long getLatencyMs() {
+        return latencyMs;
+    }
+
+    public int getPromptTokens() {
+        return promptTokens;
+    }
+
+    public int getCompletionTokens() {
+        return completionTokens;
+    }
+
+    public BigDecimal getCostUsd() {
+        return costUsd;
+    }
+
+    public String getDetail() {
+        return detail;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
 }

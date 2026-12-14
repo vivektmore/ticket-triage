@@ -10,6 +10,4 @@ public record EvalCase(
         String body,
         boolean vulnerableCustomer,
         TicketCategory expectedCategory,
-        TicketPriority expectedPriority
-) {
-}
+        TicketPriority expectedPriority) {}

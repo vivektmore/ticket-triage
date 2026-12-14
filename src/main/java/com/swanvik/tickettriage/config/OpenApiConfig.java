@@ -16,18 +16,20 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI ticketTriageOpenApi() {
         return new OpenAPI()
-                .info(new Info()
-                        .title("Swanvik Broadband — Ticket Triage API")
-                        .version("0.1.0")
-                        .description("Support ticket classification, prioritization, routing, and agent review API. "
-                                + "Use INTAKE_API_KEY for POST /api/v1/tickets and AGENT_API_KEY for queue/review endpoints."))
+                .info(
+                        new Info()
+                                .title("Swanvik Broadband — Ticket Triage API")
+                                .version("0.1.0")
+                                .description(
+                                        "Support ticket classification, prioritization, routing, and agent review API. "
+                                                + "Use INTAKE_API_KEY for POST /api/v1/tickets and AGENT_API_KEY for queue/review endpoints."))
                 .addSecurityItem(new SecurityRequirement().addList(API_KEY_SCHEME))
-                .components(new Components().addSecuritySchemes(
-                        API_KEY_SCHEME,
-                        new SecurityScheme()
-                                .type(SecurityScheme.Type.APIKEY)
-                                .in(SecurityScheme.In.HEADER)
-                                .name("X-API-Key")
-                ));
+                .components(new Components()
+                        .addSecuritySchemes(
+                                API_KEY_SCHEME,
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.APIKEY)
+                                        .in(SecurityScheme.In.HEADER)
+                                        .name("X-API-Key")));
     }
 }

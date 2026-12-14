@@ -6,6 +6,4 @@ public record TriageDecision(
         CustomerSentiment sentiment,
         double confidence,
         String reasoning,
-        String draftReply
-) {
-}
+        String draftReply) {}

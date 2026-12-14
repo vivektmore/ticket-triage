@@ -39,10 +39,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ProblemDetail handleBadInput(Exception ex) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                "Malformed JSON or invalid parameter value."
-        );
+        ProblemDetail detail =
+                ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed JSON or invalid parameter value.");
         detail.setTitle("Bad Request");
         detail.setProperty("timestamp", Instant.now().toString());
         return detail;
