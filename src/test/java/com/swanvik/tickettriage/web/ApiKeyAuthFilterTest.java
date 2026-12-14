@@ -18,7 +18,7 @@ class ApiKeyAuthFilterTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final TriageProperties props = new TriageProperties(
-            "fake", "triage-v1", 0.70, 5000, 512, 0.00015, 0.00060,
+            "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060,
             "intake-secret", "agent-secret", 2
     );
 

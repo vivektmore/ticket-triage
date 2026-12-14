@@ -30,12 +30,18 @@ import com.swanvik.tickettriage.web.dto.AgentReviewRequest;
 import com.swanvik.tickettriage.web.dto.TicketDetailResponse;
 import com.swanvik.tickettriage.web.dto.TicketIntakeRequest;
 import com.swanvik.tickettriage.web.dto.TicketResponse;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.support.TransactionOperations;
 
 class TicketTriageServiceTest {
 
@@ -43,6 +49,37 @@ class TicketTriageServiceTest {
     private TriageAuditRepository auditRepository;
     private TriageModelClient modelClient;
     private TicketTriageService service;
+    private final MutableClock clock = new MutableClock();
+    private final List<Long> sleeps = new ArrayList<>();
+
+    /** A clock the tests move forward by hand, to simulate slow model calls. */
+    private static final class MutableClock extends Clock {
+        private long millis = 1_000_000L;
+
+        void advance(long ms) {
+            millis += ms;
+        }
+
+        @Override
+        public long millis() {
+            return millis;
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.ofEpochMilli(millis);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -52,12 +89,32 @@ class TicketTriageServiceTest {
 
         when(ticketRepository.findByExternalTicketId(anyString())).thenReturn(Optional.empty());
         when(ticketRepository.save(any(TicketEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(ticketRepository.saveAndFlush(any(TicketEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        TriageProperties props = new TriageProperties(
-                "fake", "triage-v1", 0.70, 5000, 512, 0.00015, 0.00060,
+        service = serviceWith(props(5000, 0, 12000));
+    }
+
+    private static TriageProperties props(long timeoutMs, long backoffMs, long budgetMs) {
+        return new TriageProperties(
+                "fake", "triage-v1", 0.70, timeoutMs, backoffMs, budgetMs, 512, 0.00015, 0.00060,
                 "intake-key", "agent-key", 60
         );
-        service = new TicketTriageService(ticketRepository, auditRepository, modelClient, props, new ObjectMapper());
+    }
+
+    private TicketTriageService serviceWith(TriageProperties props) {
+        return new TicketTriageService(
+                ticketRepository, auditRepository, modelClient, props, new ObjectMapper(),
+                TransactionOperations.withoutTransaction(), clock, sleeps::add
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<TriageAuditEntity> savedAuditRows() {
+        ArgumentCaptor<Iterable<TriageAuditEntity>> captor = ArgumentCaptor.forClass(Iterable.class);
+        verify(auditRepository).saveAll(captor.capture());
+        List<TriageAuditEntity> rows = new ArrayList<>();
+        captor.getValue().forEach(rows::add);
+        return rows;
     }
 
     @Test
@@ -78,7 +135,8 @@ class TicketTriageServiceTest {
         ArgumentCaptor<String> userMsgCaptor = ArgumentCaptor.forClass(String.class);
         verify(modelClient, times(2)).classify(anyString(), userMsgCaptor.capture());
         assertThat(userMsgCaptor.getAllValues().get(1)).contains("Correction:");
-        verify(auditRepository, times(2)).save(any());
+        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+                .containsExactly(AuditOutcome.INVALID_OUTPUT, AuditOutcome.SUCCESS);
     }
 
     @Test
@@ -95,7 +153,81 @@ class TicketTriageServiceTest {
         assertThat(response.priority()).isEqualTo(TicketPriority.P1);
         assertThat(response.teamQueue()).isEqualTo(TeamQueue.NETWORK_OPS);
         verify(modelClient, times(2)).classify(anyString(), anyString());
-        verify(auditRepository, times(3)).save(any());
+        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+                .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
+    }
+
+    @Test
+    void waitsForTheBackoffBeforeRetrying() {
+        service = serviceWith(props(5000, 750, 12000));
+        when(modelClient.classify(anyString(), anyString()))
+                .thenThrow(new ModelUnavailableException("503", new RuntimeException("503")));
+
+        service.intake(new TicketIntakeRequest(
+                "TKT-BACKOFF-1", "ana.diaz@example.com", "Bill question", "Why is my invoice higher?", false
+        ));
+
+        assertThat(sleeps).containsExactly(750L);
+        verify(modelClient, times(2)).classify(anyString(), anyString());
+    }
+
+    @Test
+    void skipsRetryWhenAnotherFullTimeoutWouldBreakTheTimeBudget() {
+        service = serviceWith(props(5000, 500, 8000));
+        when(modelClient.classify(anyString(), anyString())).thenAnswer(inv -> {
+            clock.advance(5000);
+            throw new ModelUnavailableException("timed out", new RuntimeException("timeout"));
+        });
+
+        TicketResponse response = service.intake(new TicketIntakeRequest(
+                "TKT-BUDGET-1", "lee.wong@example.com", "No internet", "Everything is offline.", false
+        ));
+
+        assertThat(response.fallbackUsed()).isTrue();
+        verify(modelClient, times(1)).classify(anyString(), anyString());
+        assertThat(sleeps).isEmpty();
+        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+                .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
+    }
+
+    @Test
+    void answersAsDuplicateWhenAConcurrentDeliveryWonTheInsert() {
+        String validJson = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"Bill\",\"draftReply\":\"Checking.\"}";
+        when(modelClient.classify(anyString(), anyString()))
+                .thenReturn(new ModelResult(validJson, "test-model", 100, 20, 40L));
+        TicketEntity stored = new TicketEntity(
+                "TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false,
+                TicketCategory.BILLING, TicketPriority.P3, CustomerSentiment.NEUTRAL,
+                TeamQueue.BILLING_DESK, TicketStatus.TRIAGED, 0.9, "Bill", "Checking.", false
+        );
+        when(ticketRepository.findByExternalTicketId("TKT-RACE-1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(stored));
+        when(ticketRepository.saveAndFlush(any(TicketEntity.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+        TicketResponse response = service.intake(new TicketIntakeRequest(
+                "TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false
+        ));
+
+        assertThat(response.duplicateIntake()).isTrue();
+    }
+
+    @Test
+    void refusesSampleKeysWhenARealModelProviderIsConfigured() {
+        assertThatThrownBy(() -> new TriageProperties(
+                "azure-openai", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060,
+                "local-intake-key", "a-real-agent-key", 60
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("sample values");
+    }
+
+    @Test
+    void rejectsATotalBudgetShorterThanOneModelTimeout() {
+        assertThatThrownBy(() -> props(5000, 0, 4000))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("TRIAGE_TOTAL_BUDGET_MS");
     }
 
     @Test

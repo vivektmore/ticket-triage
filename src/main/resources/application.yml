@@ -7,7 +7,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticket_triage}
     username: ${DB_USER:triage_app}
-    password: ${DB_PASSWORD:local-dev-change-me}
+    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -57,9 +57,11 @@ triage:
   prompt-version: ${TRIAGE_PROMPT_VERSION:triage-v1}
   confidence-threshold: ${TRIAGE_CONFIDENCE_THRESHOLD:0.70}
   model-timeout-ms: ${TRIAGE_MODEL_TIMEOUT_MS:15000}
+  retry-backoff-ms: ${TRIAGE_RETRY_BACKOFF_MS:500}
+  total-budget-ms: ${TRIAGE_TOTAL_BUDGET_MS:20000}
   max-output-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
   input-cost-per-1k-usd: ${TRIAGE_INPUT_COST_PER_1K_USD:0.00015}
   output-cost-per-1k-usd: ${TRIAGE_OUTPUT_COST_PER_1K_USD:0.00060}
-  intake-api-key: ${INTAKE_API_KEY:local-intake-key}
-  agent-api-key: ${AGENT_API_KEY:local-agent-key}
+  intake-api-key: ${INTAKE_API_KEY:}
+  agent-api-key: ${AGENT_API_KEY:}
   intake-rate-limit-per-minute: ${INTAKE_RATE_LIMIT_PER_MINUTE:60}
