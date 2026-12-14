@@ -4,8 +4,9 @@ Spring Boot 3 (Java 21) support ticket triage service for **Swanvik Broadband** 
 Swanvik Broadband is a fictional home internet provider used as the reference business; all data is synthetic.
 
 ## Commands (Windows / PowerShell)
-- Run unit, Testcontainers integration, 60-ticket offline evals + JaCoCo gate: `mvn verify`
-- Run manual 60-ticket live eval (Azure OpenAI or Ollama): `mvn test -Plive-eval`
+- Run unit, Testcontainers integration, offline evals (core 60 + hard 20) + JaCoCo gate: `mvn verify`
+- Check formatting / fix formatting: `mvn spotless:check` / `mvn spotless:apply`
+- Run manual live eval on both sets (Azure OpenAI or Ollama): `mvn test -Plive-eval`
 - Start locally (zero-key offline provider): `docker compose up --build -d`
 - Start locally with Ollama: `docker compose --profile ollama up --build -d`
 - Build container image: `docker build -t ticket-triage:local .`
@@ -19,7 +20,7 @@ Swanvik Broadband is a fictional home internet provider used as the reference bu
 - `src/main/resources/static/index.html` — Zero-build Agent Queue UI
 - `src/main/resources/prompts/` — Versioned prompt files (`triage-v1.txt`)
 - `src/main/resources/db/migration/` — Flyway SQL migrations
-- `src/test/resources/evals/` — 60 labeled synthetic tickets (including vulnerable P1 & prompt-injection cases)
+- `src/test/resources/evals/` — `tickets-60.json` core set (CI gate) and `tickets-hard-20.json` hard set (reported, not gated)
 - `infra/` — Minimal Terraform for Azure Container Apps (`min_replicas = 0`)
 - `docs/adr/` — Architecture Decision Records (MADR-lite)
 
@@ -29,13 +30,16 @@ Swanvik Broadband is a fictional home internet provider used as the reference bu
 - Always enforce P1 escalation for vulnerable customers reporting an outage regardless of model output.
 - Every model attempt, fallback, and human review/override must append a row to `triage_audit_log`.
 - Keep `INTAKE_API_KEY` (intake only, rate-limited) and `AGENT_API_KEY` (queue/detail/review) strictly separated.
+- Never call the model inside a database transaction; persist the ticket and audit rows together afterwards.
+- New settings go in `TriageProperties` (validated), `application.yml`, `.env.example` and `compose.yaml` together.
 
 ## Don'ts
 - Never commit secrets, `.env`, large MP4s (`media-src/` is git-ignored), or Terraform state/tfvars.
-- Never edit applied Flyway migrations; add `V2__*.sql` instead.
+- Never edit applied Flyway migrations; add `V2__*.sql` instead, and keep it backward compatible with the running revision (see ADR 0005).
 - Never use real customer data; synthetic fixtures use `example.com` emails and `555-01xx` phone numbers only.
 - Do not add Kafka or extra microservices in v1.
 
 ## Definition of Done
-- `mvn verify` passes (unit, Testcontainers Postgres, 60-ticket offline evals, JaCoCo >= 80% instructions / >= 75% branches).
+- `mvn spotless:check compile` passes with no compiler warnings (`-Werror`).
+- `mvn verify` passes (unit, Testcontainers Postgres, offline evals, JaCoCo >= 80% instructions / >= 75% branches).
 - Update `README.md` or `docs/adr/` whenever behavior or architecture decisions change.
