@@ -18,9 +18,7 @@ class ApiKeyAuthFilterTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final TriageProperties props = new TriageProperties(
-            "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060,
-            "intake-secret", "agent-secret", 2
-    );
+            "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060, "intake-secret", "agent-secret", 2);
 
     @Test
     void allowsPublicHealthEndpointWithoutKey() throws Exception {
@@ -81,11 +79,19 @@ class ApiKeyAuthFilterTest {
         AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-14T10:00:00Z"));
         Clock mutableClock = new Clock() {
             @Override
-            public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            public java.time.ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
             @Override
-            public Clock withZone(java.time.ZoneId zone) { return this; }
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
             @Override
-            public Instant instant() { return now.get(); }
+            public Instant instant() {
+                return now.get();
+            }
         };
         ApiKeyAuthFilter filter = new ApiKeyAuthFilter(props, mapper, mutableClock);
 

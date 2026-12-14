@@ -28,6 +28,9 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Format check (Spotless) and compile with warnings as errors
+        run: mvn -B spotless:check compile
+
       - name: Run unit, Testcontainers integration, offline evals, and JaCoCo coverage gate
         run: mvn -B verify
 

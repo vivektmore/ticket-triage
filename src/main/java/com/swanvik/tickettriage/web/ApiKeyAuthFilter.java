@@ -50,11 +50,8 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
         String path = request.getRequestURI();
         if (!path.startsWith("/api/v1/")) {
             filterChain.doFilter(request, response);
@@ -63,18 +60,19 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
         String providedKey = request.getHeader(API_KEY_HEADER);
         if (providedKey == null || providedKey.isBlank()) {
-            writeProblem(response, HttpStatus.UNAUTHORIZED, "Missing API Key",
-                    "Provide a valid X-API-Key header.");
+            writeProblem(response, HttpStatus.UNAUTHORIZED, "Missing API Key", "Provide a valid X-API-Key header.");
             return;
         }
 
-        boolean isIntakeRequest = HttpMethod.POST.matches(request.getMethod())
-                && "/api/v1/tickets".equals(path);
+        boolean isIntakeRequest = HttpMethod.POST.matches(request.getMethod()) && "/api/v1/tickets".equals(path);
 
         if (isIntakeRequest) {
             if (constantTimeEquals(providedKey, properties.intakeApiKey())) {
                 if (!allowIntakeRequest()) {
-                    writeProblem(response, HttpStatus.TOO_MANY_REQUESTS, "Rate Limit Exceeded",
+                    writeProblem(
+                            response,
+                            HttpStatus.TOO_MANY_REQUESTS,
+                            "Rate Limit Exceeded",
                             "Intake rate limit of " + properties.intakeRateLimitPerMinute()
                                     + " requests/minute exceeded.");
                     return;
@@ -83,12 +81,12 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
                 return;
             }
             if (constantTimeEquals(providedKey, properties.agentApiKey())) {
-                writeProblem(response, HttpStatus.FORBIDDEN, "Insufficient Scope",
-                        "Ticket intake requires INTAKE_API_KEY.");
+                writeProblem(
+                        response, HttpStatus.FORBIDDEN, "Insufficient Scope", "Ticket intake requires INTAKE_API_KEY.");
                 return;
             }
-            writeProblem(response, HttpStatus.UNAUTHORIZED, "Invalid API Key",
-                    "The supplied X-API-Key is not recognized.");
+            writeProblem(
+                    response, HttpStatus.UNAUTHORIZED, "Invalid API Key", "The supplied X-API-Key is not recognized.");
             return;
         }
 
@@ -97,12 +95,14 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             return;
         }
         if (constantTimeEquals(providedKey, properties.intakeApiKey())) {
-            writeProblem(response, HttpStatus.FORBIDDEN, "Insufficient Scope",
+            writeProblem(
+                    response,
+                    HttpStatus.FORBIDDEN,
+                    "Insufficient Scope",
                     "Queue and review endpoints require AGENT_API_KEY.");
             return;
         }
-        writeProblem(response, HttpStatus.UNAUTHORIZED, "Invalid API Key",
-                "The supplied X-API-Key is not recognized.");
+        writeProblem(response, HttpStatus.UNAUTHORIZED, "Invalid API Key", "The supplied X-API-Key is not recognized.");
     }
 
     private synchronized boolean allowIntakeRequest() {

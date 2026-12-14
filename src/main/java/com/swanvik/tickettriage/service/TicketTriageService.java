@@ -73,10 +73,16 @@ public class TicketTriageService {
             TriageModelClient modelClient,
             TriageProperties properties,
             ObjectMapper objectMapper,
-            TransactionOperations transactions
-    ) {
-        this(ticketRepository, auditRepository, modelClient, properties, objectMapper, transactions,
-                Clock.systemUTC(), TicketTriageService::sleepQuietly);
+            TransactionOperations transactions) {
+        this(
+                ticketRepository,
+                auditRepository,
+                modelClient,
+                properties,
+                objectMapper,
+                transactions,
+                Clock.systemUTC(),
+                TicketTriageService::sleepQuietly);
     }
 
     TicketTriageService(
@@ -87,8 +93,7 @@ public class TicketTriageService {
             ObjectMapper objectMapper,
             TransactionOperations transactions,
             Clock clock,
-            Sleeper sleeper
-    ) {
+            Sleeper sleeper) {
         this.ticketRepository = ticketRepository;
         this.auditRepository = auditRepository;
         this.modelClient = modelClient;
@@ -118,8 +123,7 @@ public class TicketTriageService {
             boolean fallbackUsed = decision == null;
             if (fallbackUsed) {
                 decision = TicketRules.classifyWithKeywordRules(
-                        request.subject(), request.body(), request.vulnerableCustomer()
-                );
+                        request.subject(), request.body(), request.vulnerableCustomer());
                 auditRows.add(new TriageAuditEntity(
                         request.externalTicketId(),
                         auditRows.size() + 1,
@@ -131,8 +135,7 @@ public class TicketTriageService {
                         0,
                         0,
                         BigDecimal.ZERO,
-                        "Model gave no usable answer within its attempts and time budget; applied keyword rules."
-                ));
+                        "Model gave no usable answer within its attempts and time budget; applied keyword rules."));
             }
 
             TeamQueue queue = TicketRules.routeToQueue(decision, properties.confidenceThreshold(), fallbackUsed);
@@ -150,8 +153,7 @@ public class TicketTriageService {
                     decision.confidence(),
                     decision.reasoning(),
                     decision.draftReply(),
-                    fallbackUsed
-            );
+                    fallbackUsed);
 
             TicketEntity saved;
             try {
@@ -162,13 +164,19 @@ public class TicketTriageService {
             } catch (DataIntegrityViolationException ex) {
                 // A concurrent delivery of the same ticket won the insert; answer as a duplicate.
                 log.info("Concurrent duplicate intake; returning the stored ticket");
-                return ticketRepository.findByExternalTicketId(request.externalTicketId())
+                return ticketRepository
+                        .findByExternalTicketId(request.externalTicketId())
                         .map(stored -> TicketResponse.from(stored, true))
                         .orElseThrow(() -> ex);
             }
 
-            log.info("Triaged ticket category={} priority={} queue={} status={} fallback={}",
-                    saved.getCategory(), saved.getPriority(), saved.getTeamQueue(), saved.getStatus(), fallbackUsed);
+            log.info(
+                    "Triaged ticket category={} priority={} queue={} status={} fallback={}",
+                    saved.getCategory(),
+                    saved.getPriority(),
+                    saved.getTeamQueue(),
+                    saved.getStatus(),
+                    fallbackUsed);
             return TicketResponse.from(saved, false);
         } finally {
             MDC.remove("externalTicketId");
@@ -189,7 +197,10 @@ public class TicketTriageService {
             if (attempt > 1) {
                 long elapsed = clock.millis() - startedAt;
                 if (elapsed + properties.retryBackoffMs() + properties.modelTimeoutMs() > properties.totalBudgetMs()) {
-                    log.warn("Skipping model retry: {} ms used of the {} ms budget", elapsed, properties.totalBudgetMs());
+                    log.warn(
+                            "Skipping model retry: {} ms used of the {} ms budget",
+                            elapsed,
+                            properties.totalBudgetMs());
                     return null;
                 }
                 sleeper.sleep(properties.retryBackoffMs());
@@ -200,15 +211,18 @@ public class TicketTriageService {
                         result.promptTokens(),
                         result.completionTokens(),
                         properties.inputCostPer1kUsd(),
-                        properties.outputCostPer1kUsd()
-                );
-                log.info("Model call model={} latencyMs={} promptTokens={} completionTokens={} costUsd={}",
-                        result.modelName(), result.latencyMs(), result.promptTokens(), result.completionTokens(), cost);
+                        properties.outputCostPer1kUsd());
+                log.info(
+                        "Model call model={} latencyMs={} promptTokens={} completionTokens={} costUsd={}",
+                        result.modelName(),
+                        result.latencyMs(),
+                        result.promptTokens(),
+                        result.completionTokens(),
+                        cost);
 
                 TriageDecision parsed = TriageOutputParser.parseAndValidate(result.rawJson(), objectMapper);
                 TriageDecision decision = TicketRules.applySafetyGuardrails(
-                        parsed, request.subject(), request.body(), request.vulnerableCustomer()
-                );
+                        parsed, request.subject(), request.body(), request.vulnerableCustomer());
                 auditRows.add(new TriageAuditEntity(
                         request.externalTicketId(),
                         attempt,
@@ -220,9 +234,8 @@ public class TicketTriageService {
                         result.promptTokens(),
                         result.completionTokens(),
                         cost,
-                        "Classified as " + decision.category() + "/" + decision.priority()
-                                + " (confidence=" + String.format(Locale.ROOT, "%.2f", decision.confidence()) + ")"
-                ));
+                        "Classified as " + decision.category() + "/" + decision.priority() + " (confidence="
+                                + String.format(Locale.ROOT, "%.2f", decision.confidence()) + ")"));
                 return decision;
             } catch (InvalidTriageOutputException ex) {
                 log.warn("Invalid LLM output on attempt {}: {}", attempt, ex.getMessage());
@@ -239,8 +252,7 @@ public class TicketTriageService {
     }
 
     private TriageAuditEntity failedAttempt(
-            TicketIntakeRequest request, int attempt, AuditOutcome outcome, String detail
-    ) {
+            TicketIntakeRequest request, int attempt, AuditOutcome outcome, String detail) {
         return new TriageAuditEntity(
                 request.externalTicketId(),
                 attempt,
@@ -252,15 +264,15 @@ public class TicketTriageService {
                 0,
                 0,
                 BigDecimal.ZERO,
-                detail
-        );
+                detail);
     }
 
     @Transactional(readOnly = true)
     public TicketPageResponse listTickets(TicketStatus status, TeamQueue teamQueue, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
-        Page<TicketEntity> result = ticketRepository.findFiltered(status, teamQueue, PageRequest.of(safePage, safeSize));
+        Page<TicketEntity> result =
+                ticketRepository.findFiltered(status, teamQueue, PageRequest.of(safePage, safeSize));
         List<TicketResponse> items = result.getContent().stream()
                 .map(e -> TicketResponse.from(e, false))
                 .toList();
@@ -269,13 +281,13 @@ public class TicketTriageService {
 
     @Transactional(readOnly = true)
     public TicketDetailResponse getTicketDetail(String externalTicketId) {
-        TicketEntity entity = ticketRepository.findByExternalTicketId(externalTicketId)
+        TicketEntity entity = ticketRepository
+                .findByExternalTicketId(externalTicketId)
                 .orElseThrow(() -> new TicketNotFoundException(externalTicketId));
-        List<AuditEntryResponse> auditEntries = auditRepository
-                .findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId)
-                .stream()
-                .map(AuditEntryResponse::from)
-                .toList();
+        List<AuditEntryResponse> auditEntries =
+                auditRepository.findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId).stream()
+                        .map(AuditEntryResponse::from)
+                        .toList();
         return TicketDetailResponse.from(entity, auditEntries);
     }
 
@@ -283,7 +295,8 @@ public class TicketTriageService {
     public TicketDetailResponse reviewTicket(String externalTicketId, AgentReviewRequest request) {
         MDC.put("externalTicketId", externalTicketId);
         try {
-            TicketEntity entity = ticketRepository.findByExternalTicketId(externalTicketId)
+            TicketEntity entity = ticketRepository
+                    .findByExternalTicketId(externalTicketId)
                     .orElseThrow(() -> new TicketNotFoundException(externalTicketId));
 
             boolean overridden = entity.applyReview(
@@ -293,12 +306,11 @@ public class TicketTriageService {
                     request.overrideCategory(),
                     request.overridePriority(),
                     request.overrideTeamQueue(),
-                    request.reviewNotes()
-            );
+                    request.reviewNotes());
             TicketEntity saved = ticketRepository.save(entity);
 
-            List<TriageAuditEntity> existingAudit = auditRepository
-                    .findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId);
+            List<TriageAuditEntity> existingAudit =
+                    auditRepository.findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId);
             int nextStep = existingAudit.size() + 1;
 
             AuditOutcome outcome;
@@ -315,7 +327,8 @@ public class TicketTriageService {
                     + ", priority=" + saved.getPriority()
                     + ", queue=" + saved.getTeamQueue()
                     + (request.reviewNotes() != null && !request.reviewNotes().isBlank()
-                    ? ", notes=" + request.reviewNotes().trim() : "");
+                            ? ", notes=" + request.reviewNotes().trim()
+                            : "");
 
             auditRepository.save(new TriageAuditEntity(
                     externalTicketId,
@@ -328,14 +341,12 @@ public class TicketTriageService {
                     0,
                     0,
                     BigDecimal.ZERO,
-                    summary
-            ));
+                    summary));
 
-            List<AuditEntryResponse> auditEntries = auditRepository
-                    .findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId)
-                    .stream()
-                    .map(AuditEntryResponse::from)
-                    .toList();
+            List<AuditEntryResponse> auditEntries =
+                    auditRepository.findByExternalTicketIdOrderByCreatedAtAscIdAsc(externalTicketId).stream()
+                            .map(AuditEntryResponse::from)
+                            .toList();
             return TicketDetailResponse.from(saved, auditEntries);
         } finally {
             MDC.remove("externalTicketId");

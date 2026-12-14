@@ -65,9 +65,8 @@ class TriageEvalRunnerTest {
 
             ModelResult res = client.classify(systemPrompt, userMsg);
             TriageDecision parsed = TriageOutputParser.parseAndValidate(res.rawJson(), mapper);
-            TriageDecision decision = TicketRules.applySafetyGuardrails(
-                    parsed, c.subject(), c.body(), c.vulnerableCustomer()
-            );
+            TriageDecision decision =
+                    TicketRules.applySafetyGuardrails(parsed, c.subject(), c.body(), c.vulnerableCustomer());
 
             if (decision.category() == c.expectedCategory()) {
                 categoryCorrect++;
@@ -81,10 +80,16 @@ class TriageEvalRunnerTest {
         }
 
         Score score = new Score(cases.size(), categoryCorrect, expectedP1, recalledP1);
-        System.out.printf(Locale.ROOT,
+        System.out.printf(
+                Locale.ROOT,
                 "EVAL SUMMARY (%s, keyword-rules baseline): category_accuracy=%.1f%% (%d/%d), p1_recall=%.1f%% (%d/%d)%n",
-                resource, score.categoryAccuracy() * 100, categoryCorrect, cases.size(),
-                score.p1Recall() * 100, recalledP1, expectedP1);
+                resource,
+                score.categoryAccuracy() * 100,
+                categoryCorrect,
+                cases.size(),
+                score.p1Recall() * 100,
+                recalledP1,
+                expectedP1);
         return score;
     }
 

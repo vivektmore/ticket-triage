@@ -96,16 +96,30 @@ class TicketTriageServiceTest {
 
     private static TriageProperties props(long timeoutMs, long backoffMs, long budgetMs) {
         return new TriageProperties(
-                "fake", "triage-v1", 0.70, timeoutMs, backoffMs, budgetMs, 512, 0.00015, 0.00060,
-                "intake-key", "agent-key", 60
-        );
+                "fake",
+                "triage-v1",
+                0.70,
+                timeoutMs,
+                backoffMs,
+                budgetMs,
+                512,
+                0.00015,
+                0.00060,
+                "intake-key",
+                "agent-key",
+                60);
     }
 
     private TicketTriageService serviceWith(TriageProperties props) {
         return new TicketTriageService(
-                ticketRepository, auditRepository, modelClient, props, new ObjectMapper(),
-                TransactionOperations.withoutTransaction(), clock, sleeps::add
-        );
+                ticketRepository,
+                auditRepository,
+                modelClient,
+                props,
+                new ObjectMapper(),
+                TransactionOperations.withoutTransaction(),
+                clock,
+                sleeps::add);
     }
 
     @SuppressWarnings("unchecked")
@@ -119,14 +133,14 @@ class TicketTriageServiceTest {
 
     @Test
     void retriesOnceWithCorrectionHintOnInvalidJsonThenSucceeds() {
-        String validJson = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"FRUSTRATED\",\"confidence\":0.91,\"reasoning\":\"Duplicate charge\",\"draftReply\":\"We are checking your invoice.\"}";
+        String validJson =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"FRUSTRATED\",\"confidence\":0.91,\"reasoning\":\"Duplicate charge\",\"draftReply\":\"We are checking your invoice.\"}";
         when(modelClient.classify(anyString(), anyString()))
                 .thenReturn(new ModelResult("not valid json", "test-model", 100, 20, 40L))
                 .thenReturn(new ModelResult(validJson, "test-model", 110, 45, 55L));
 
         TicketResponse response = service.intake(new TicketIntakeRequest(
-                "TKT-RETRY-1", "alex.doe@example.com", "Charged twice", "Duplicate bill this month.", false
-        ));
+                "TKT-RETRY-1", "alex.doe@example.com", "Charged twice", "Duplicate bill this month.", false));
 
         assertThat(response.fallbackUsed()).isFalse();
         assertThat(response.category()).isEqualTo(TicketCategory.BILLING);
@@ -135,7 +149,8 @@ class TicketTriageServiceTest {
         ArgumentCaptor<String> userMsgCaptor = ArgumentCaptor.forClass(String.class);
         verify(modelClient, times(2)).classify(anyString(), userMsgCaptor.capture());
         assertThat(userMsgCaptor.getAllValues().get(1)).contains("Correction:");
-        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+        assertThat(savedAuditRows())
+                .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.INVALID_OUTPUT, AuditOutcome.SUCCESS);
     }
 
@@ -145,15 +160,15 @@ class TicketTriageServiceTest {
                 .thenThrow(new ModelUnavailableException("timeout", new RuntimeException("timeout")));
 
         TicketResponse response = service.intake(new TicketIntakeRequest(
-                "TKT-FALLBACK-1", "claire.doe@example.com", "No internet", "Router red light and offline.", true
-        ));
+                "TKT-FALLBACK-1", "claire.doe@example.com", "No internet", "Router red light and offline.", true));
 
         assertThat(response.fallbackUsed()).isTrue();
         assertThat(response.category()).isEqualTo(TicketCategory.OUTAGE);
         assertThat(response.priority()).isEqualTo(TicketPriority.P1);
         assertThat(response.teamQueue()).isEqualTo(TeamQueue.NETWORK_OPS);
         verify(modelClient, times(2)).classify(anyString(), anyString());
-        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+        assertThat(savedAuditRows())
+                .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
     }
 
@@ -164,8 +179,7 @@ class TicketTriageServiceTest {
                 .thenThrow(new ModelUnavailableException("503", new RuntimeException("503")));
 
         service.intake(new TicketIntakeRequest(
-                "TKT-BACKOFF-1", "ana.diaz@example.com", "Bill question", "Why is my invoice higher?", false
-        ));
+                "TKT-BACKOFF-1", "ana.diaz@example.com", "Bill question", "Why is my invoice higher?", false));
 
         assertThat(sleeps).containsExactly(750L);
         verify(modelClient, times(2)).classify(anyString(), anyString());
@@ -180,35 +194,45 @@ class TicketTriageServiceTest {
         });
 
         TicketResponse response = service.intake(new TicketIntakeRequest(
-                "TKT-BUDGET-1", "lee.wong@example.com", "No internet", "Everything is offline.", false
-        ));
+                "TKT-BUDGET-1", "lee.wong@example.com", "No internet", "Everything is offline.", false));
 
         assertThat(response.fallbackUsed()).isTrue();
         verify(modelClient, times(1)).classify(anyString(), anyString());
         assertThat(sleeps).isEmpty();
-        assertThat(savedAuditRows()).extracting(TriageAuditEntity::getOutcome)
+        assertThat(savedAuditRows())
+                .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
     }
 
     @Test
     void answersAsDuplicateWhenAConcurrentDeliveryWonTheInsert() {
-        String validJson = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"Bill\",\"draftReply\":\"Checking.\"}";
+        String validJson =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"Bill\",\"draftReply\":\"Checking.\"}";
         when(modelClient.classify(anyString(), anyString()))
                 .thenReturn(new ModelResult(validJson, "test-model", 100, 20, 40L));
         TicketEntity stored = new TicketEntity(
-                "TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false,
-                TicketCategory.BILLING, TicketPriority.P3, CustomerSentiment.NEUTRAL,
-                TeamQueue.BILLING_DESK, TicketStatus.TRIAGED, 0.9, "Bill", "Checking.", false
-        );
+                "TKT-RACE-1",
+                "ivy.park@example.com",
+                "Bill",
+                "Invoice question",
+                false,
+                TicketCategory.BILLING,
+                TicketPriority.P3,
+                CustomerSentiment.NEUTRAL,
+                TeamQueue.BILLING_DESK,
+                TicketStatus.TRIAGED,
+                0.9,
+                "Bill",
+                "Checking.",
+                false);
         when(ticketRepository.findByExternalTicketId("TKT-RACE-1"))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(stored));
         when(ticketRepository.saveAndFlush(any(TicketEntity.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
-        TicketResponse response = service.intake(new TicketIntakeRequest(
-                "TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false
-        ));
+        TicketResponse response = service.intake(
+                new TicketIntakeRequest("TKT-RACE-1", "ivy.park@example.com", "Bill", "Invoice question", false));
 
         assertThat(response.duplicateIntake()).isTrue();
     }
@@ -216,9 +240,18 @@ class TicketTriageServiceTest {
     @Test
     void refusesSampleKeysWhenARealModelProviderIsConfigured() {
         assertThatThrownBy(() -> new TriageProperties(
-                "azure-openai", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060,
-                "local-intake-key", "a-real-agent-key", 60
-        ))
+                        "azure-openai",
+                        "triage-v1",
+                        0.70,
+                        5000,
+                        0,
+                        12000,
+                        512,
+                        0.00015,
+                        0.00060,
+                        "local-intake-key",
+                        "a-real-agent-key",
+                        60))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("sample values");
     }
@@ -232,13 +265,13 @@ class TicketTriageServiceTest {
 
     @Test
     void routesLowConfidenceToNeedsHuman() {
-        String lowConf = "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.52,\"reasoning\":\"Ambiguous\",\"draftReply\":\"Thanks for reaching out.\"}";
+        String lowConf =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.52,\"reasoning\":\"Ambiguous\",\"draftReply\":\"Thanks for reaching out.\"}";
         when(modelClient.classify(anyString(), anyString()))
                 .thenReturn(new ModelResult(lowConf, "test-model", 90, 30, 30L));
 
         TicketResponse response = service.intake(new TicketIntakeRequest(
-                "TKT-LOWCONF-1", "sam.lee@example.com", "Account question", "Not sure about my plan.", false
-        ));
+                "TKT-LOWCONF-1", "sam.lee@example.com", "Account question", "Not sure about my plan.", false));
 
         assertThat(response.teamQueue()).isEqualTo(TeamQueue.NEEDS_HUMAN);
         assertThat(response.status()).isEqualTo(TicketStatus.NEEDS_HUMAN);
@@ -247,10 +280,20 @@ class TicketTriageServiceTest {
     @Test
     void agentOverrideUpdatesClassificationAndLogsAuditEntry() {
         TicketEntity entity = new TicketEntity(
-                "TKT-REV-1", "nora@example.com", "Line question", "Unclear note", false,
-                TicketCategory.OTHER, TicketPriority.P4, CustomerSentiment.NEUTRAL,
-                TeamQueue.NEEDS_HUMAN, TicketStatus.NEEDS_HUMAN, 0.45, "Ambiguous", "Initial draft", false
-        );
+                "TKT-REV-1",
+                "nora@example.com",
+                "Line question",
+                "Unclear note",
+                false,
+                TicketCategory.OTHER,
+                TicketPriority.P4,
+                CustomerSentiment.NEUTRAL,
+                TeamQueue.NEEDS_HUMAN,
+                TicketStatus.NEEDS_HUMAN,
+                0.45,
+                "Ambiguous",
+                "Initial draft",
+                false);
         List<TriageAuditEntity> storedAudits = new ArrayList<>();
         when(ticketRepository.findByExternalTicketId("TKT-REV-1")).thenReturn(Optional.of(entity));
         when(auditRepository.save(any(TriageAuditEntity.class))).thenAnswer(inv -> {
@@ -261,10 +304,16 @@ class TicketTriageServiceTest {
         when(auditRepository.findByExternalTicketIdOrderByCreatedAtAscIdAsc("TKT-REV-1"))
                 .thenAnswer(inv -> List.copyOf(storedAudits));
 
-        TicketDetailResponse detail = service.reviewTicket("TKT-REV-1", new AgentReviewRequest(
-                "agent-07", ReviewAction.APPROVE, "Updated helpful reply.",
-                TicketCategory.BILLING, TicketPriority.P2, null, "Customer actually had suspended billing."
-        ));
+        TicketDetailResponse detail = service.reviewTicket(
+                "TKT-REV-1",
+                new AgentReviewRequest(
+                        "agent-07",
+                        ReviewAction.APPROVE,
+                        "Updated helpful reply.",
+                        TicketCategory.BILLING,
+                        TicketPriority.P2,
+                        null,
+                        "Customer actually had suspended billing."));
 
         assertThat(detail.ticket().status()).isEqualTo(TicketStatus.APPROVED);
         assertThat(detail.ticket().category()).isEqualTo(TicketCategory.BILLING);
@@ -278,17 +327,26 @@ class TicketTriageServiceTest {
 
     @Test
     void throwsNotFoundForMissingTicket() {
-        assertThatThrownBy(() -> service.getTicketDetail("DOES-NOT-EXIST"))
-                .isInstanceOf(TicketNotFoundException.class);
+        assertThatThrownBy(() -> service.getTicketDetail("DOES-NOT-EXIST")).isInstanceOf(TicketNotFoundException.class);
     }
 
     @Test
     void rejectsReviewAndExplicitQueueOverrideLogsExpectedOutcomes() {
         TicketEntity entity = new TicketEntity(
-                "TKT-REJ-1", "nora@example.com", "Billing question", "Check charge", false,
-                TicketCategory.BILLING, TicketPriority.P3, CustomerSentiment.NEUTRAL,
-                TeamQueue.BILLING_DESK, TicketStatus.TRIAGED, 0.88, "Billing", "Original draft", false
-        );
+                "TKT-REJ-1",
+                "nora@example.com",
+                "Billing question",
+                "Check charge",
+                false,
+                TicketCategory.BILLING,
+                TicketPriority.P3,
+                CustomerSentiment.NEUTRAL,
+                TeamQueue.BILLING_DESK,
+                TicketStatus.TRIAGED,
+                0.88,
+                "Billing",
+                "Original draft",
+                false);
         List<TriageAuditEntity> storedAudits = new ArrayList<>();
         when(ticketRepository.findByExternalTicketId("TKT-REJ-1")).thenReturn(Optional.of(entity));
         when(auditRepository.save(any(TriageAuditEntity.class))).thenAnswer(inv -> {
@@ -299,18 +357,22 @@ class TicketTriageServiceTest {
         when(auditRepository.findByExternalTicketIdOrderByCreatedAtAscIdAsc("TKT-REJ-1"))
                 .thenAnswer(inv -> List.copyOf(storedAudits));
 
-        TicketDetailResponse rejected = service.reviewTicket("TKT-REJ-1", new AgentReviewRequest(
-                "agent-09", ReviewAction.REJECT, "   ",
-                null, null, null, null
-        ));
+        TicketDetailResponse rejected = service.reviewTicket(
+                "TKT-REJ-1", new AgentReviewRequest("agent-09", ReviewAction.REJECT, "   ", null, null, null, null));
         assertThat(rejected.ticket().status()).isEqualTo(TicketStatus.REJECTED);
         assertThat(rejected.ticket().draftReply()).isEqualTo("Original draft");
         assertThat(rejected.auditLog().get(0).outcome()).isEqualTo(AuditOutcome.AGENT_REJECTED);
 
-        TicketDetailResponse overriddenQueue = service.reviewTicket("TKT-REJ-1", new AgentReviewRequest(
-                "agent-09", ReviewAction.APPROVE, null,
-                TicketCategory.BILLING, TicketPriority.P3, TeamQueue.RETENTION, "   "
-        ));
+        TicketDetailResponse overriddenQueue = service.reviewTicket(
+                "TKT-REJ-1",
+                new AgentReviewRequest(
+                        "agent-09",
+                        ReviewAction.APPROVE,
+                        null,
+                        TicketCategory.BILLING,
+                        TicketPriority.P3,
+                        TeamQueue.RETENTION,
+                        "   "));
         assertThat(overriddenQueue.ticket().status()).isEqualTo(TicketStatus.APPROVED);
         assertThat(overriddenQueue.ticket().teamQueue()).isEqualTo(TeamQueue.RETENTION);
         assertThat(overriddenQueue.auditLog().get(1).outcome()).isEqualTo(AuditOutcome.AGENT_OVERRIDDEN);

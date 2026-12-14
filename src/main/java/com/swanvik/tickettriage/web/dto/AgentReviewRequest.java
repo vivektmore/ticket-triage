@@ -15,6 +15,4 @@ public record AgentReviewRequest(
         TicketCategory overrideCategory,
         TicketPriority overridePriority,
         TeamQueue overrideTeamQueue,
-        @Size(max = 500) String reviewNotes
-) {
-}
+        @Size(max = 500) String reviewNotes) {}

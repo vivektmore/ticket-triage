@@ -23,8 +23,7 @@ public class FakeTriageClient implements TriageModelClient {
                 d.sentiment().name(),
                 d.confidence(),
                 escape(d.reasoning()),
-                escape(d.draftReply())
-        );
+                escape(d.draftReply()));
         int promptTokens = Math.max(80, (systemPrompt.length() + userMessage.length()) / 4);
         int completionTokens = Math.max(40, json.length() / 4);
         return new ModelResult(json, "fake-triage-v1", promptTokens, completionTokens, 8L);

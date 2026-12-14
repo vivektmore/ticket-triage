@@ -42,10 +42,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Tag("live-eval")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@TestPropertySource(properties = {
-        "triage.intake-api-key=live-eval-intake-key",
-        "triage.agent-api-key=live-eval-agent-key"
-})
+@TestPropertySource(
+        properties = {"triage.intake-api-key=live-eval-intake-key", "triage.agent-api-key=live-eval-agent-key"})
 @Testcontainers
 class LiveTriageEvalTest {
 
@@ -66,7 +64,8 @@ class LiveTriageEvalTest {
     void runLiveEvaluationAndPrintMarkdownReport() throws Exception {
         System.out.println("\n### Live Eval Markdown Rows (" + LocalDate.now() + ", rates "
                 + properties.inputCostPer1kUsd() + " / " + properties.outputCostPer1kUsd() + " USD per 1k tokens)");
-        System.out.println("| Set | Provider / Model | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket |");
+        System.out.println(
+                "| Set | Provider / Model | Category Accuracy | P1 Recall | Fallback Rate | p95 Latency | Avg Cost / Ticket |");
         System.out.println("|---|---|---|---|---|---|---|");
 
         double coreP1Recall = evaluate("evals/tickets-60.json");
@@ -106,8 +105,7 @@ class LiveTriageEvalTest {
                     latenciesMs.add(res.latencyMs());
                     totalCost = totalCost.add(TicketRules.calculateCostUsd(
                             res.promptTokens(), res.completionTokens(),
-                            properties.inputCostPer1kUsd(), properties.outputCostPer1kUsd()
-                    ));
+                            properties.inputCostPer1kUsd(), properties.outputCostPer1kUsd()));
                     TriageDecision parsed = TriageOutputParser.parseAndValidate(res.rawJson(), objectMapper);
                     decision = TicketRules.applySafetyGuardrails(parsed, c.subject(), c.body(), c.vulnerableCustomer());
                     break;
@@ -132,15 +130,27 @@ class LiveTriageEvalTest {
         }
 
         Collections.sort(latenciesMs);
-        long p95Latency = latenciesMs.isEmpty() ? 0L : latenciesMs.get((int) Math.floor(0.95 * (latenciesMs.size() - 1)));
+        long p95Latency =
+                latenciesMs.isEmpty() ? 0L : latenciesMs.get((int) Math.floor(0.95 * (latenciesMs.size() - 1)));
         double categoryAcc = (double) categoryCorrect / cases.size() * 100.0;
         double p1Rec = expectedP1 == 0 ? 100.0 : (double) recalledP1 / expectedP1 * 100.0;
         double fallbackRate = (double) fallbackCount / cases.size() * 100.0;
         BigDecimal avgCost = totalCost.divide(BigDecimal.valueOf(cases.size()), 6, RoundingMode.HALF_UP);
 
-        System.out.printf(Locale.ROOT, "| %s | `%s` | %.1f%% (%d/%d) | %.1f%% (%d/%d) | %.1f%% | %d ms | $%s |%n",
-                resource, modelLabel, categoryAcc, categoryCorrect, cases.size(),
-                p1Rec, recalledP1, expectedP1, fallbackRate, p95Latency, avgCost);
+        System.out.printf(
+                Locale.ROOT,
+                "| %s | `%s` | %.1f%% (%d/%d) | %.1f%% (%d/%d) | %.1f%% | %d ms | $%s |%n",
+                resource,
+                modelLabel,
+                categoryAcc,
+                categoryCorrect,
+                cases.size(),
+                p1Rec,
+                recalledP1,
+                expectedP1,
+                fallbackRate,
+                p95Latency,
+                avgCost);
         return p1Rec;
     }
 }

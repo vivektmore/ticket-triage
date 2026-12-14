@@ -16,8 +16,7 @@ public record AuditEntryResponse(
         int completionTokens,
         BigDecimal costUsd,
         String detail,
-        Instant createdAt
-) {
+        Instant createdAt) {
     public static AuditEntryResponse from(TriageAuditEntity e) {
         return new AuditEntryResponse(
                 e.getAttemptNumber(),
@@ -30,7 +29,6 @@ public record AuditEntryResponse(
                 e.getCompletionTokens(),
                 e.getCostUsd(),
                 e.getDetail(),
-                e.getCreatedAt()
-        );
+                e.getCreatedAt());
     }
 }

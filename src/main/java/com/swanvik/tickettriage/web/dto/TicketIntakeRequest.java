@@ -9,6 +9,4 @@ public record TicketIntakeRequest(
         @NotBlank @Email @Size(max = 255) String customerEmail,
         @NotBlank @Size(max = 255) String subject,
         @NotBlank @Size(max = 4000) String body,
-        boolean vulnerableCustomer
-) {
-}
+        boolean vulnerableCustomer) {}

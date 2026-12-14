@@ -26,8 +26,7 @@ public record TicketResponse(
         String reviewedBy,
         String reviewNotes,
         Instant reviewedAt,
-        Instant createdAt
-) {
+        Instant createdAt) {
     public static TicketResponse from(TicketEntity e, boolean duplicateIntake) {
         return new TicketResponse(
                 e.getExternalTicketId(),
@@ -47,7 +46,6 @@ public record TicketResponse(
                 e.getReviewedBy(),
                 e.getReviewNotes(),
                 e.getReviewedAt(),
-                e.getCreatedAt()
-        );
+                e.getCreatedAt());
     }
 }

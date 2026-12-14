@@ -20,8 +20,5 @@ public interface TicketRepository extends JpaRepository<TicketEntity, Long> {
             ORDER BY t.priority ASC, t.createdAt DESC
             """)
     Page<TicketEntity> findFiltered(
-            @Param("status") TicketStatus status,
-            @Param("teamQueue") TeamQueue teamQueue,
-            Pageable pageable
-    );
+            @Param("status") TicketStatus status, @Param("teamQueue") TeamQueue teamQueue, Pageable pageable);
 }

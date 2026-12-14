@@ -40,15 +40,17 @@ public class SpringAiTriageClient implements TriageModelClient {
             ChatResponse response = call.get(timeoutMs, TimeUnit.MILLISECONDS);
 
             long latencyMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
-            String content = response.getResult() != null && response.getResult().getOutput() != null
-                    ? response.getResult().getOutput().getText()
-                    : "";
+            String content =
+                    response.getResult() != null && response.getResult().getOutput() != null
+                            ? response.getResult().getOutput().getText()
+                            : "";
 
             int promptTokens = 0;
             int completionTokens = 0;
             String modelName = providerLabel;
             if (response.getMetadata() != null) {
-                if (response.getMetadata().getModel() != null && !response.getMetadata().getModel().isBlank()) {
+                if (response.getMetadata().getModel() != null
+                        && !response.getMetadata().getModel().isBlank()) {
                     modelName = response.getMetadata().getModel();
                 }
                 Usage usage = response.getMetadata().getUsage();
