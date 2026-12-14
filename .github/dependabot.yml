@@ -1,14 +1,29 @@
 version: 2
 updates:
+  # Minor and patch updates arrive weekly. Major upgrades (Spring Boot, Spring AI,
+  # springdoc, a newer JDK in the Docker images) change APIs or the runtime and are
+  # done by hand on a branch, so Dependabot does not open PRs for them.
   - package-ecosystem: maven
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      maven-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
