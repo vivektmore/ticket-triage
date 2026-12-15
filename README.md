@@ -104,7 +104,7 @@ The keyword rules score 100% on the core set, so there it only proves the fallba
 
 ## Tech Stack
 
-- **Runtime:** Java 21, Spring Boot 3.4, Spring AI 1.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
+- **Runtime:** Java 21, Spring Boot 3.5, Spring AI 1.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
 - **Data:** PostgreSQL 16, Spring Data JPA, Flyway
 - **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.0% instruction and 87.5% branch coverage in CI on 2026-12-14; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
 - **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
