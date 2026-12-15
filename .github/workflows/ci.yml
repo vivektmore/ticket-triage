@@ -45,3 +45,25 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t ticket-triage:ci .
+
+  # GitHub reads only the dependencies declared in pom.xml. This sends it the resolved
+  # tree from main, so Dependabot alerts also cover transitive libraries (Tomcat, Netty).
+  submit-dependencies:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the dependency submission API needs it
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Submit resolved Maven dependencies
+        uses: advanced-security/maven-dependency-submission-action@v6
