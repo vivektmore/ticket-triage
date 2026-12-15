@@ -1,6 +1,5 @@
 package com.swanvik.tickettriage.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.config.TriageProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -22,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Enforces scoped API keys (INTAKE_API_KEY vs AGENT_API_KEY) and a sliding-window rate limit on ticket intake.

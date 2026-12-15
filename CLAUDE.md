@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Spring Boot 3 (Java 21) support ticket triage service for **Swanvik Broadband** using Spring AI (Azure OpenAI or Ollama), deterministic keyword fallback, Postgres + Flyway, and a zero-build Agent Queue UI.
+Spring Boot 4 (Java 21) support ticket triage service for **Swanvik Broadband** using Spring AI (Azure OpenAI or Ollama), deterministic keyword fallback, Postgres + Flyway, and a zero-build Agent Queue UI.
 Swanvik Broadband is a fictional home internet provider used as the reference business; all data is synthetic.
 
 ## Commands (Windows / PowerShell)

@@ -2,8 +2,6 @@ package com.swanvik.tickettriage.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.domain.TicketPriority;
 import com.swanvik.tickettriage.domain.TicketRules;
 import com.swanvik.tickettriage.domain.TriageDecision;
@@ -17,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Offline evaluation of the keyword-rules baseline. {@link FakeTriageClient} answers with the keyword rules, so this
