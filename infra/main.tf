@@ -106,7 +106,7 @@ resource "azurerm_container_app" "this" {
       }
       env {
         name  = "SPRING_AI_CHAT_MODEL"
-        value = "azure-openai"
+        value = "openai"
       }
       env {
         name  = "AZURE_OPENAI_ENDPOINT"

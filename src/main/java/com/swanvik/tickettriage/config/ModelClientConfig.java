@@ -21,7 +21,7 @@ public class ModelClientConfig {
         if (chatModel == null) {
             throw new IllegalStateException("TRIAGE_LLM_PROVIDER is set to '" + properties.llmProvider()
                     + "' but no Spring AI ChatModel bean is active. "
-                    + "Set SPRING_AI_CHAT_MODEL=azure-openai or ollama, or use TRIAGE_LLM_PROVIDER=fake.");
+                    + "Set SPRING_AI_CHAT_MODEL=openai (for Azure OpenAI) or ollama, or use TRIAGE_LLM_PROVIDER=fake.");
         }
         return new SpringAiTriageClient(chatModel, properties.llmProvider(), properties.modelTimeoutMs());
     }

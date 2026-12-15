@@ -8,6 +8,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticket_triage}
     username: ${DB_USER:triage_app}
     password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      # vulnerableCustomer is optional on intake and means false when missing
+      fail-on-null-for-primitives: false
   jpa:
     hibernate:
       ddl-auto: validate
@@ -20,24 +24,27 @@ spring:
       chat: ${SPRING_AI_CHAT_MODEL:none}
       embedding: none
       image: none
+      moderation: none
+      decision: none
       audio:
         transcription: none
-    azure:
-      openai:
-        api-key: ${AZURE_OPENAI_API_KEY:not-configured}
-        endpoint: ${AZURE_OPENAI_ENDPOINT:https://placeholder.openai.azure.com/}
-        chat:
-          options:
-            deployment-name: ${AZURE_OPENAI_DEPLOYMENT:gpt-4o-mini}
-            temperature: ${AZURE_OPENAI_TEMPERATURE:1.0}
-            max-completion-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
+        speech: none
+    # Azure OpenAI, through Spring AI's OpenAI client
+    openai:
+      microsoft-foundry: true
+      api-key: ${AZURE_OPENAI_API_KEY:not-configured}
+      base-url: ${AZURE_OPENAI_ENDPOINT:https://placeholder.openai.azure.com/}
+      chat:
+        # The client calls the deployment named here; spring.ai.openai.chat.deployment-name is not applied per request
+        model: ${AZURE_OPENAI_DEPLOYMENT:gpt-4o-mini}
+        temperature: ${AZURE_OPENAI_TEMPERATURE:1.0}
+        max-completion-tokens: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
-        options:
-          model: ${OLLAMA_MODEL:qwen2.5:7b}
-          temperature: 0.1
-          num-predict: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
+        model: ${OLLAMA_MODEL:qwen2.5:7b}
+        temperature: 0.1
+        num-predict: ${TRIAGE_MAX_OUTPUT_TOKENS:512}
 
 springdoc:
   swagger-ui:

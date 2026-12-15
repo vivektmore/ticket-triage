@@ -10,15 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.swanvik.tickettriage.persistence.TriageAuditRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,7 +35,7 @@ class TicketIntakeIntegrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16.6-alpine");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16.6-alpine");
 
     @Autowired
     private MockMvc mockMvc;
@@ -110,6 +110,24 @@ class TicketIntakeIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UP"));
 
         mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+    }
+
+    @Test
+    void intakeWithoutVulnerableFlagDefaultsToFalse() throws Exception {
+        String payload = """
+                {
+                  "externalTicketId": "SWV-INT-1002",
+                  "customerEmail": "omar.reyes@example.com",
+                  "subject": "Question about my bill",
+                  "body": "Why did my invoice go up this month?"
+                }
+                """;
+        mockMvc.perform(post("/api/v1/tickets")
+                        .header("X-API-Key", "test-intake-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vulnerableCustomer").value(false));
     }
 
     @Test
