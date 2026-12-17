@@ -46,6 +46,32 @@ jobs:
       - name: Build Docker image
         run: docker build -t ticket-triage:ci .
 
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.3
+
+      - name: Format
+        run: terraform fmt -check -recursive
+
+      # No backend and no Azure sign-in: this checks the configuration, never a real plan.
+      - name: Init
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan checks with mocked providers
+        run: terraform test
+
   # GitHub reads only the dependencies declared in pom.xml. This sends it the resolved
   # tree from main, so Dependabot alerts also cover transitive libraries (Tomcat, Netty).
   submit-dependencies:

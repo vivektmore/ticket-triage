@@ -5,12 +5,25 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.0"
+    }
   }
 }
 
 provider "azurerm" {
+  subscription_id = var.subscription_id
   features {}
 }
+
+provider "azuread" {}
+
+data "azuread_client_config" "current" {}
 
 locals {
   tags = {
@@ -18,6 +31,13 @@ locals {
     env     = "prod"
     owner   = "vivek"
   }
+
+  # The database runs beside the app in the same replica, so it is reached on localhost.
+  db_name = "ticket_triage"
+  db_user = "triage_app"
+  db_url  = "jdbc:postgresql://localhost:5432/${local.db_name}"
+
+  spring_ai_chat_model = var.llm_provider == "azure-openai" ? "openai" : "none"
 }
 
 resource "azurerm_resource_group" "this" {
@@ -32,6 +52,7 @@ resource "azurerm_log_analytics_workspace" "this" {
   resource_group_name = azurerm_resource_group.this.name
   sku                 = "PerGB2018"
   retention_in_days   = 30
+  daily_quota_gb      = 0.5
   tags                = local.tags
 }
 
@@ -41,28 +62,52 @@ resource "azurerm_container_app_environment" "this" {
   resource_group_name        = azurerm_resource_group.this.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
   tags                       = local.tags
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
+resource "random_password" "db" {
+  length  = 32
+  special = false
+}
+
+resource "random_password" "intake_api_key" {
+  length  = 40
+  special = false
+}
+
+resource "random_password" "agent_api_key" {
+  length  = 40
+  special = false
+}
+
+# One replica holds both containers. Postgres keeps its files on EmptyDir, so the
+# database is cleared whenever the app scales to zero; Flyway recreates the schema on
+# the next start. Use Azure Database for PostgreSQL if tickets must be kept.
 resource "azurerm_container_app" "this" {
   name                         = "ca-ticket-triage"
   container_app_environment_id = azurerm_container_app_environment.this.id
   resource_group_name          = azurerm_resource_group.this.name
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
   tags                         = local.tags
 
   secret {
     name  = "db-password"
-    value = var.db_password
+    value = random_password.db.result
   }
 
   secret {
     name  = "intake-api-key"
-    value = var.intake_api_key
+    value = random_password.intake_api_key.result
   }
 
   secret {
     name  = "agent-api-key"
-    value = var.agent_api_key
+    value = random_password.agent_api_key.result
   }
 
   secret {
@@ -70,27 +115,78 @@ resource "azurerm_container_app" "this" {
     value = var.azure_openai_api_key
   }
 
+  ingress {
+    external_enabled = true
+    target_port      = 8080
+    transport        = "auto"
+
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
   template {
     min_replicas = 0
-    max_replicas = 2
+    # Each replica has its own database, so more than one would split the tickets.
+    max_replicas = 1
+
+    volume {
+      name         = "pgdata"
+      storage_type = "EmptyDir"
+    }
 
     container {
-      name   = "ticket-triage"
-      image  = "ghcr.io/vivektmore/ticket-triage:${var.image_tag}"
+      name   = "postgres"
+      image  = "postgres:16.6-alpine"
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "POSTGRES_DB"
+        value = local.db_name
+      }
+      env {
+        name  = "POSTGRES_USER"
+        value = local.db_user
+      }
+      env {
+        name        = "POSTGRES_PASSWORD"
+        secret_name = "db-password"
+      }
+      env {
+        name  = "PGDATA"
+        value = "/var/lib/postgresql/data/pgdata"
+      }
+
+      volume_mounts {
+        name = "pgdata"
+        path = "/var/lib/postgresql/data"
+      }
+    }
+
+    container {
+      name   = "app"
+      image  = var.image
       cpu    = 0.5
       memory = "1Gi"
 
       env {
         name  = "DB_URL"
-        value = var.db_url
+        value = local.db_url
       }
       env {
         name  = "DB_USER"
-        value = var.db_user
+        value = local.db_user
       }
       env {
         name        = "DB_PASSWORD"
         secret_name = "db-password"
+      }
+      env {
+        # Postgres starts alongside the app, so Flyway retries until it accepts connections.
+        name  = "SPRING_FLYWAY_CONNECT_RETRIES"
+        value = "10"
       }
       env {
         name        = "INTAKE_API_KEY"
@@ -102,15 +198,15 @@ resource "azurerm_container_app" "this" {
       }
       env {
         name  = "TRIAGE_LLM_PROVIDER"
-        value = "azure-openai"
+        value = var.llm_provider
       }
       env {
         name  = "SPRING_AI_CHAT_MODEL"
-        value = "openai"
+        value = local.spring_ai_chat_model
       }
       env {
         name  = "AZURE_OPENAI_ENDPOINT"
-        value = var.azure_openai_endpoint
+        value = var.azure_openai_endpoint == "" ? "https://placeholder.openai.azure.com/" : var.azure_openai_endpoint
       }
       env {
         name        = "AZURE_OPENAI_API_KEY"
@@ -120,15 +216,84 @@ resource "azurerm_container_app" "this" {
         name  = "AZURE_OPENAI_DEPLOYMENT"
         value = var.azure_openai_deployment
       }
+      env {
+        name  = "AZURE_OPENAI_TEMPERATURE"
+        value = var.azure_openai_temperature
+      }
+      env {
+        name  = "TRIAGE_INPUT_COST_PER_1K_USD"
+        value = var.input_cost_per_1k_usd
+      }
+      env {
+        name  = "TRIAGE_OUTPUT_COST_PER_1K_USD"
+        value = var.output_cost_per_1k_usd
+      }
+
+      startup_probe {
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/health"
+        initial_delay           = 10
+        interval_seconds        = 10
+        failure_count_threshold = 18
+      }
+
+      liveness_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/health"
+      }
+    }
+
+    http_scale_rule {
+      name                = "http-concurrency"
+      concurrent_requests = "20"
     }
   }
 
-  ingress {
-    external_enabled = true
-    target_port      = 8080
-    traffic_weight {
-      percentage      = 100
-      latest_revision = true
+  lifecycle {
+    # The deploy workflow rolls out new images; a later apply must not roll them back.
+    ignore_changes = [template[0].container[1].image]
+
+    # Fail at plan time instead of starting an app that refuses its settings.
+    precondition {
+      condition     = var.llm_provider != "azure-openai" || length(trimspace(var.azure_openai_endpoint)) > 0
+      error_message = "azure_openai_endpoint is required when llm_provider = \"azure-openai\"."
+    }
+
+    precondition {
+      condition     = var.llm_provider != "azure-openai" || !contains(["", "not-configured"], trimspace(var.azure_openai_api_key))
+      error_message = "azure_openai_api_key is required when llm_provider = \"azure-openai\"."
     }
   }
+}
+
+# Identity the deploy workflow signs in with (OIDC federated credential, no client secret).
+resource "azuread_application" "deploy" {
+  display_name = "sp-ticket-triage-deploy"
+  owners       = [data.azuread_client_config.current.object_id]
+  tags         = [for k, v in local.tags : "${k}:${v}"]
+}
+
+resource "azuread_service_principal" "deploy" {
+  client_id = azuread_application.deploy.client_id
+  owners    = [data.azuread_client_config.current.object_id]
+  tags      = [for k, v in local.tags : "${k}:${v}"]
+}
+
+resource "azuread_application_federated_identity_credential" "github" {
+  application_id = azuread_application.deploy.id
+  display_name   = "github-production"
+  description    = "Deploy workflow, GitHub environment production"
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "repo:${var.github_repo}:environment:production"
+}
+
+resource "azurerm_role_assignment" "deploy" {
+  scope                = azurerm_resource_group.this.id
+  role_definition_name = "Contributor"
+  principal_id         = azuread_service_principal.deploy.object_id
+
+  skip_service_principal_aad_check = true
 }

@@ -108,7 +108,7 @@ The keyword rules score 100% on the core set, so there it only proves the fallba
 - **Data:** PostgreSQL 16, Spring Data JPA, Flyway
 - **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.6% instruction and 90.2% branch coverage on 2026-12-15; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
 - **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
-- **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`)
+- **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`, checked in CI with mocked-provider tests)
 
 ## Project Structure
 
@@ -140,14 +140,11 @@ ticket-triage/
 
 ## Running in Azure and Tearing Down
 
-`infra/` holds minimal Terraform for Azure Container Apps that scales to zero when idle. Pushing a `v*` tag runs the deploy workflow. To remove everything it created and stop all charges:
+`infra/` holds Terraform for Azure Container Apps: one replica that scales to zero when idle, with Postgres running beside the app, generated API keys and a passwordless (OIDC) identity for the deploy workflow. Pushing a `v*` tag runs the deploy workflow. [docs/deploying.md](docs/deploying.md) has the steps, what costs money and why the database resets when the app is idle. To remove everything it created and stop all charges:
 
 ```powershell
-cd infra
-terraform destroy
+terraform -chdir=infra destroy
 ```
-
-Pass the same variables you used for `terraform apply`. This deletes the resource group with the Container App, its environment and the Log Analytics workspace. A Postgres server and an Azure OpenAI resource referenced through `db_url` and `azure_openai_endpoint` are not created by this Terraform, so remove those separately if you made them for this service.
 
 ## Possible Next Steps
 

@@ -5,6 +5,15 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Roll the new image out to Azure (untick to only publish the image)
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 permissions:
   id-token: write
@@ -14,6 +23,9 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The Azure deploy identity trusts this environment only (OIDC subject).
+    environment: production
     env:
       IMAGE_NAME: ghcr.io/${{ github.repository }}
     steps:
@@ -36,6 +48,7 @@ jobs:
             ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
 
       - name: Azure Login (OIDC)
+        if: github.event_name == 'push' || inputs.deploy
         uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -43,13 +56,18 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Update Azure Container App
+        if: github.event_name == 'push' || inputs.deploy
         run: |
           az containerapp update \
             --name ca-ticket-triage \
             --resource-group rg-ticket-triage \
-            --image "${IMAGE_NAME}:sha-${GITHUB_SHA}"
+            --container-name app \
+            --image "${IMAGE_NAME}:sha-${GITHUB_SHA}" \
+            --output none
 
       - name: Smoke test /health
+        if: github.event_name == 'push' || inputs.deploy
         run: |
           FQDN=$(az containerapp show --name ca-ticket-triage --resource-group rg-ticket-triage --query properties.configuration.ingress.fqdn -o tsv)
-          curl -fsS "https://${FQDN}/health"
+          # The first request after an idle spell waits for a cold start (Postgres + app).
+          curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://${FQDN}/health"
