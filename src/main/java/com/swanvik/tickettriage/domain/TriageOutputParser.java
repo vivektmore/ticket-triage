@@ -1,9 +1,10 @@
 package com.swanvik.tickettriage.domain;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.domain.TriageException.InvalidTriageOutputException;
 import java.util.Locale;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Pure parser and schema validator for structured LLM triage output.
@@ -19,7 +20,11 @@ public final class TriageOutputParser {
         String cleaned = stripMarkdownFences(rawResponse.trim());
         final JsonNode root;
         try {
-            root = objectMapper.readTree(cleaned);
+            // Models sometimes add a sentence after the JSON; the fields below are still validated
+            root = objectMapper
+                    .reader()
+                    .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(cleaned);
         } catch (Exception ex) {
             throw new InvalidTriageOutputException("Model output is not valid JSON", ex);
         }
@@ -68,10 +73,10 @@ public final class TriageOutputParser {
 
     private static String requireNonBlankText(JsonNode root, String field, int maxLen) {
         JsonNode node = root.get(field);
-        if (node == null || !node.isTextual() || node.asText().isBlank()) {
+        if (node == null || !node.isString() || node.asString().isBlank()) {
             throw new InvalidTriageOutputException("Field '" + field + "' must be a non-blank string");
         }
-        String text = node.asText().trim();
+        String text = node.asString().trim();
         if (text.length() > maxLen) {
             return text.substring(0, maxLen);
         }

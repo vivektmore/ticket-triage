@@ -14,3 +14,5 @@ Define a narrow `TriageModelClient` interface with two implementations: `SpringA
 
 ## Consequences
 CI and `docker compose up` work immediately without keys. Switching between Azure OpenAI and Ollama is a pure environment-variable change.
+
+Spring AI 2 has no separate Azure OpenAI client, so since 2026-12-15 Azure is reached through its OpenAI client in Microsoft Foundry mode (`TRIAGE_LLM_PROVIDER=azure-openai` with `SPRING_AI_CHAT_MODEL=openai`). `AzureOpenAiClientIntegrationTest` checks the deployment, key and token limit that client sends, against a local stub.

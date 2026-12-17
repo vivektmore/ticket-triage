@@ -10,7 +10,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.config.TriageProperties;
 import com.swanvik.tickettriage.domain.AuditOutcome;
 import com.swanvik.tickettriage.domain.CustomerSentiment;
@@ -41,6 +40,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.ObjectMapper;
 
 class TicketTriageServiceTest {
 

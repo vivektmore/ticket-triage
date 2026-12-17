@@ -3,9 +3,9 @@ package com.swanvik.tickettriage.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.domain.TriageException.InvalidTriageOutputException;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class TriageOutputParserTest {
 
@@ -31,6 +31,16 @@ class TriageOutputParserTest {
         assertThat(decision.category()).isEqualTo(TicketCategory.OUTAGE);
         assertThat(decision.priority()).isEqualTo(TicketPriority.P1);
         assertThat(decision.confidence()).isEqualTo(0.94);
+    }
+
+    @Test
+    void acceptsTextAfterTheJsonObject() {
+        String raw =
+                "{\"category\":\"BILLING\",\"priority\":\"P3\",\"sentiment\":\"NEUTRAL\",\"confidence\":0.9,\"reasoning\":\"x\",\"draftReply\":\"y\"}\nLet me know if you need more.";
+
+        TriageDecision decision = TriageOutputParser.parseAndValidate(raw, objectMapper);
+
+        assertThat(decision.category()).isEqualTo(TicketCategory.BILLING);
     }
 
     @Test

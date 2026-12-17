@@ -2,8 +2,6 @@ package com.swanvik.tickettriage.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.config.TriageProperties;
 import com.swanvik.tickettriage.domain.TicketPriority;
 import com.swanvik.tickettriage.domain.TicketRules;
@@ -29,14 +27,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.TestPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Live evaluation runner against Azure OpenAI or local Ollama.
  * Excluded from default CI; run manually with:
- *   mvn test -Plive-eval -DTRIAGE_LLM_PROVIDER=azure-openai -DSPRING_AI_CHAT_MODEL=azure-openai
+ *   mvn test -Plive-eval -DTRIAGE_LLM_PROVIDER=azure-openai -DSPRING_AI_CHAT_MODEL=openai
  * Set TRIAGE_INPUT_COST_PER_1K_USD and TRIAGE_OUTPUT_COST_PER_1K_USD to the deployed model's prices first,
  * or the cost column is priced at the defaults.
  */
@@ -49,7 +49,7 @@ class LiveTriageEvalTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16.6-alpine");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16.6-alpine");
 
     @Autowired
     private TriageModelClient modelClient;

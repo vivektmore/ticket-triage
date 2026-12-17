@@ -1,6 +1,5 @@
 package com.swanvik.tickettriage.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swanvik.tickettriage.config.TriageProperties;
 import com.swanvik.tickettriage.domain.AuditOutcome;
 import com.swanvik.tickettriage.domain.ReviewAction;
@@ -43,6 +42,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class TicketTriageService {
