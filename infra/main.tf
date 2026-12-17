@@ -163,6 +163,19 @@ resource "azurerm_container_app" "this" {
         name = "pgdata"
         path = "/var/lib/postgresql/data"
       }
+
+      # Explicit probes so Azure never applies its default ingress-port probe to this sidecar.
+      startup_probe {
+        transport               = "TCP"
+        port                    = 5432
+        interval_seconds        = 5
+        failure_count_threshold = 12
+      }
+
+      liveness_probe {
+        transport = "TCP"
+        port      = 5432
+      }
     }
 
     container {
@@ -242,6 +255,7 @@ resource "azurerm_container_app" "this" {
         transport = "HTTP"
         port      = 8080
         path      = "/health"
+        timeout   = 5
       }
     }
 

@@ -35,25 +35,33 @@ before the first apply, and run `terraform destroy` when the deployment is idle.
 ## The database resets when the app is idle
 
 Postgres runs beside the app in the same replica and keeps its files on EmptyDir storage,
-so the data lives only as long as the replica. When the app scales to zero, every ticket and
-audit row is gone; on the next start Flyway creates the empty schema again. This keeps the
-idle cost near zero and suits short sessions. For data that must survive, point `DB_URL` at
-Azure Database for PostgreSQL instead.
+so the data lives only as long as the replica. Every new replica starts with an empty
+database: after the app scales to zero, after each Deploy run or `terraform apply` that
+changes the app, and whenever Azure moves the replica. Flyway then creates the empty schema
+again. This keeps the idle cost near zero and suits short sessions.
+
+For data that must survive, use Azure Database for PostgreSQL instead. That is a change to
+`infra/main.tf`, not a setting: point `DB_URL` and `DB_USER` at the server, remove the
+`postgres` container and the `pgdata` volume, and lift the one-replica limit.
 
 For the same reason the app never runs more than one replica: a second one would have its
 own, separate database.
 
 ## Owner steps
 
-Prerequisites: the Azure CLI (`az login` done), Terraform 1.7 or newer, and permission to
-create app registrations in the tenant.
+Prerequisites: the Azure CLI (`az login` done), Terraform 1.7 or newer, permission to
+create app registrations in the tenant, and Owner, User Access Administrator or Role Based
+Access Control Administrator on the subscription (the apply grants the deploy identity a
+role on the resource group, which Contributor alone cannot do).
 
 ### 1. Publish the first image
 
 Terraform needs an image to start the app with. In GitHub, run the **Deploy** workflow by
 hand with **deploy** unticked: it pushes `ghcr.io/<github-owner>/ticket-triage:sha-<commit>`
-and skips the Azure steps. Then, in the package's settings on GitHub, set its visibility to
-public: the container app pulls it without registry credentials.
+and skips the Azure steps. The option appears once this workflow is on the default branch,
+because manual runs use the default branch's copy. Then, in the package's settings on
+GitHub, set its visibility to public: the container app pulls it without registry
+credentials.
 
 ### 2. Apply the infrastructure
 
@@ -84,7 +92,8 @@ terraform -chdir=infra output azure_subscription_id
 In the repository's **Settings > Environments**, open (or create) `production` and add them
 as the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. Limit the
 environment's deployment branches and tags to `v*` tags and `main`, and add yourself as a
-required reviewer, so every deployment waits for your approval.
+required reviewer, so every deployment waits for your approval. Image-only runs of Deploy
+use the same environment, so from now on they wait for your approval too.
 
 If the Azure sign-in fails with a subject mismatch, the repository's OIDC subject uses
 immutable IDs: set `github_repo` to the `owner@<owner-id>/ticket-triage@<repo-id>` form shown
