@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Never commit the filled-in file.
+
+subscription_id = "<subscription-id>"                                   # az account show --query id --output tsv
+image           = "ghcr.io/<github-owner>/ticket-triage:sha-<commit-sha>" # pushed by the Deploy workflow
+
+# "azure-openai" (needs the three values below) or "fake" (offline keyword rules, no model costs)
+llm_provider            = "azure-openai"
+azure_openai_endpoint   = "https://<resource>.openai.azure.com/"
+azure_openai_api_key    = "<key>"
+azure_openai_deployment = "gpt-4o-mini"
+
+# Optional
+# location                 = "eastus2"
+# azure_openai_temperature = "1.0"
+# input_cost_per_1k_usd    = "0.00015"
+# output_cost_per_1k_usd   = "0.00060"
+# github_repo              = "<github-owner>/ticket-triage"

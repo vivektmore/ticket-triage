@@ -1,47 +1,69 @@
-variable "location" {
-  type    = string
-  default = "eastus2"
-}
-
-variable "image_tag" {
+variable "subscription_id" {
   type        = string
-  description = "GHCR image tag (git SHA or semver tag)"
+  description = "Azure subscription to deploy to. Pass it on the command line or in an untracked tfvars file, never in the repository."
 }
 
-variable "db_url" {
-  type      = string
-  sensitive = true
+variable "location" {
+  type        = string
+  default     = "eastus2"
+  description = "Azure region for every resource."
 }
 
-variable "db_user" {
-  type = string
+variable "image" {
+  type        = string
+  description = "Container image for the first apply, e.g. ghcr.io/<owner>/ticket-triage:sha-<commit>. Later images are rolled out by the deploy workflow."
 }
 
-variable "db_password" {
-  type      = string
-  sensitive = true
-}
+variable "llm_provider" {
+  type        = string
+  default     = "azure-openai"
+  description = "Triage model: azure-openai, or fake for the offline keyword classifier (no model costs)."
 
-variable "intake_api_key" {
-  type      = string
-  sensitive = true
-}
-
-variable "agent_api_key" {
-  type      = string
-  sensitive = true
+  validation {
+    condition     = contains(["azure-openai", "fake"], var.llm_provider)
+    error_message = "llm_provider must be \"azure-openai\" or \"fake\"."
+  }
 }
 
 variable "azure_openai_endpoint" {
-  type = string
+  type        = string
+  default     = ""
+  description = "Azure OpenAI endpoint URL, e.g. https://<resource>.openai.azure.com/ (required with azure-openai)."
 }
 
 variable "azure_openai_api_key" {
-  type      = string
-  sensitive = true
+  type        = string
+  sensitive   = true
+  default     = "not-configured"
+  description = "Azure OpenAI API key (required with azure-openai)."
 }
 
 variable "azure_openai_deployment" {
-  type    = string
-  default = "gpt-4o-mini"
+  type        = string
+  default     = "gpt-4o-mini"
+  description = "Azure OpenAI chat deployment name."
+}
+
+variable "azure_openai_temperature" {
+  type        = string
+  default     = "1.0"
+  description = "Sampling temperature; some newer deployments accept only 1.0."
+}
+
+variable "input_cost_per_1k_usd" {
+  type        = string
+  default     = "0.00015"
+  description = "Input token price per 1K tokens, used for the cost column in the audit log. Set it to your deployment's price."
+}
+
+variable "output_cost_per_1k_usd" {
+  type        = string
+  default     = "0.00060"
+  description = "Output token price per 1K tokens, used for the cost column in the audit log. Set it to your deployment's price."
+}
+
+variable "github_repo" {
+  type        = string
+  default     = "vivektmore/ticket-triage"
+  description = "Repository allowed to deploy, as it appears in GitHub's OIDC subject claim (owner/repo, or the owner@id/repo@id form if the repository uses immutable IDs in its subject)."
 }
