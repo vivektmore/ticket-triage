@@ -67,3 +67,19 @@ variable "github_repo" {
   default     = "vivektmore/ticket-triage"
   description = "Repository allowed to deploy, as it appears in GitHub's OIDC subject claim (owner/repo, or the owner@id/repo@id form if the repository uses immutable IDs in its subject)."
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly budget for this resource group; alerts fire at 50% and 100%."
+  type        = number
+  default     = 40
+}
+
+variable "budget_contact_emails" {
+  description = "Email addresses that receive budget alerts (set in terraform.tfvars, not committed)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.budget_contact_emails) > 0
+    error_message = "Provide at least one budget alert email."
+  }
+}

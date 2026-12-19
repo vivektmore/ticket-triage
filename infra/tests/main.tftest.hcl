@@ -33,6 +33,21 @@ variables {
   image                 = "ghcr.io/example/ticket-triage:sha-test"
   azure_openai_endpoint = "https://example.openai.azure.com/"
   azure_openai_api_key  = "test-key"
+  budget_contact_emails = ["alerts@example.com"]
+}
+
+run "app_runs_in_production_mode_with_a_budget" {
+  command = plan
+
+  assert {
+    condition     = one([for e in azurerm_container_app.this.template[0].container[1].env : e.value if e.name == "APP_ENV"]) == "production"
+    error_message = "The app container must set APP_ENV=production so sample keys are refused."
+  }
+
+  assert {
+    condition     = length(azurerm_consumption_budget_resource_group.monthly.notification) == 2
+    error_message = "The resource group budget must alert at two thresholds."
+  }
 }
 
 run "azure_openai_wires_the_openai_client" {
