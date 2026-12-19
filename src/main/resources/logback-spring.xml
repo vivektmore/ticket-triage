@@ -4,6 +4,9 @@
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <includeMdcKeyName>requestId</includeMdcKeyName>
             <includeMdcKeyName>externalTicketId</includeMdcKeyName>
+            <decorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+                <valueMasker class="com.swanvik.tickettriage.config.PiiLogValueMasker"/>
+            </decorator>
         </encoder>
     </appender>
 
