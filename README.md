@@ -153,6 +153,17 @@ terraform -chdir=infra destroy
 - **OAuth2 / Microsoft Entra ID authentication** replacing static API keys for multi-team enterprise deployments.
 - **Prompt A/B comparison** across `triage-v1` and `triage-v2` using the `triage_audit_log` metrics table.
 
+## Production & Engineering Standards
+
+- **Strict Java 21 Quality & Coverage Gates:** Every pull request enforces Spotless (`palantir-java-format`), `-Xlint:all -Werror` compilation, JUnit 5 + Testcontainers PostgreSQL integration tests, dual-set offline evaluations (`tickets-60.json` + `tickets-hard-20.json`), and JaCoCo coverage gates (`>= 80%` instructions, `>= 75%` branches) via [`ci.yml`](.github/workflows/ci.yml).
+- **Deterministic Safety, Transaction & Config Guardrails:** Pure domain P1 escalation and keyword fallback ([`TicketRules.java`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java)) run outside database transactions inside a monotonic retry budget, paired with startup fail-fast secret checks ([`TriageProperties.java`](src/main/java/com/swanvik/tickettriage/config/TriageProperties.java)), scoped API-key/rate-limit filtering, and Postgres idempotency + append-only audit logs.
+- **Infrastructure & Transitive Dependency Verification:** CI validates [`infra/`](infra/) Terraform formatting, lockfile-pinned initialization, and mocked-provider plan tests ([`main.tftest.hcl`](infra/tests/main.tftest.hcl)), and submits the resolved Maven dependency graph on `main` so Dependabot tracks transitive library advisories.
+- **Zero-Secret Cloud Delivery:** Runs `gitleaks` full-history secret scanning, builds a multi-stage non-root Alpine JRE Docker image, authenticates to Azure via passwordless OIDC ([`deploy.yml`](.github/workflows/deploy.yml)), deploys immutable commit-SHA tags, and verifies live `/health` readiness.
+
+## Adapting This for Your Team
+
+This Spring Boot 4 / Spring AI codebase is built for rapid enterprise integration: connect your helpdesk webhook and reply dispatcher (Zendesk, Freshdesk, Jira Service Management, or Dynamics 365), customize ticket categories, SLAs, and escalation guardrails in `domain/`, swap LLM models through Spring AI properties, and deploy directly into your Azure subscription via `infra/`.
+
 ---
 
 *Swanvik Broadband is a fictional home internet provider used as the reference business; all data is synthetic.*
