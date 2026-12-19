@@ -18,7 +18,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(
                         new Info()
-                                .title("Swanvik Broadband — Ticket Triage API")
+                                .title("Swanvik Ticket Triage API")
                                 .version("0.1.0")
                                 .description(
                                         "Support ticket classification, prioritization, routing, and agent review API. "
