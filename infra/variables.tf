@@ -68,10 +68,9 @@ variable "github_repo" {
   description = "Repository allowed to deploy, as it appears in GitHub's OIDC subject claim (owner/repo, or the owner@id/repo@id form if the repository uses immutable IDs in its subject)."
 }
 
-variable "monthly_budget_usd" {
-  description = "Monthly budget for this resource group; alerts fire at 50% and 100%."
+variable "monthly_budget_amount" {
+  description = "Monthly budget for this resource group, in the subscription's billing currency (USD, EUR, INR, ...); alerts fire at 50% and 100%. No default, because the same number means a different amount in each currency."
   type        = number
-  default     = 40
 }
 
 variable "budget_contact_emails" {

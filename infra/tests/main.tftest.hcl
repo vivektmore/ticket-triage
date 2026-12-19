@@ -33,6 +33,7 @@ variables {
   image                 = "ghcr.io/example/tickettriage-springai:sha-test"
   azure_openai_endpoint = "https://example.openai.azure.com/"
   azure_openai_api_key  = "test-key"
+  monthly_budget_amount = 40
   budget_contact_emails = ["alerts@example.com"]
 }
 
