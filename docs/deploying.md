@@ -7,15 +7,15 @@ GitHub secrets, none of which is committed.
 
 ## What it creates
 
-One resource group, `rg-ticket-triage`, tagged `project=ticket-triage`, `env=prod`,
+One resource group, `rg-tickettriage-springai`, tagged `project=tickettriage-springai`, `env=prod`,
 `owner=vivek`:
 
 | Resource | Purpose |
 |---|---|
-| Log Analytics workspace `law-ticket-triage` | Container logs, kept 30 days, ingestion capped at 0.5 GB a day. |
-| Container Apps environment `cae-ticket-triage` | Consumption plan that hosts the app. |
-| Container app `ca-ticket-triage` | 0 to 1 replicas, public HTTPS ingress. Two containers per replica: `app` (the service) and `postgres` (Postgres 16 on local EmptyDir storage). |
-| Entra app registration `sp-ticket-triage-deploy` | Identity the Deploy workflow signs in with: a federated credential for the GitHub environment `production` (no client secret) and Contributor on the resource group only. |
+| Log Analytics workspace `law-tickettriage-springai` | Container logs, kept 30 days, ingestion capped at 0.5 GB a day. |
+| Container Apps environment `cae-tickettriage-springai` | Consumption plan that hosts the app. |
+| Container app `ca-tickettriage-springai` | 0 to 1 replicas, public HTTPS ingress. Two containers per replica: `app` (the service) and `postgres` (Postgres 16 on local EmptyDir storage). |
+| Entra app registration `sp-tickettriage-springai-deploy` | Identity the Deploy workflow signs in with: a federated credential for the GitHub environment `production` (no client secret) and Contributor on the resource group only. |
 
 Terraform also generates the database password and both API keys (`INTAKE_API_KEY`,
 `AGENT_API_KEY`). It does **not** create an Azure OpenAI resource: bring an existing one,
@@ -29,7 +29,7 @@ or set `llm_provider = "fake"` to run on the offline keyword rules.
 - **Log Analytics:** per GB ingested, capped at 0.5 GB a day.
 - GHCR images of a public repository are free.
 
-Prices change; check the Azure pricing pages, set a budget alert on `rg-ticket-triage`
+Prices change; check the Azure pricing pages, set a budget alert on `rg-tickettriage-springai`
 before the first apply, and run `terraform destroy` when the deployment is idle.
 
 ## The database resets when the app is idle
@@ -57,7 +57,7 @@ role on the resource group, which Contributor alone cannot do).
 ### 1. Publish the first image
 
 Terraform needs an image to start the app with. In GitHub, run the **Deploy** workflow by
-hand with **deploy** unticked: it pushes `ghcr.io/<github-owner>/ticket-triage:sha-<commit>`
+hand with **deploy** unticked: it pushes `ghcr.io/<github-owner>/tickettriage-springai:sha-<commit>`
 and skips the Azure steps. The option appears once this workflow is on the default branch,
 because manual runs use the default branch's copy. Then, in the package's settings on
 GitHub, set its visibility to public: the container app pulls it without registry

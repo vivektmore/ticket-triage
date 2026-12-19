@@ -27,7 +27,7 @@ data "azuread_client_config" "current" {}
 
 locals {
   tags = {
-    project = "ticket-triage"
+    project = "tickettriage-springai"
     env     = "prod"
     owner   = "vivek"
   }
@@ -41,13 +41,13 @@ locals {
 }
 
 resource "azurerm_resource_group" "this" {
-  name     = "rg-ticket-triage"
+  name     = "rg-tickettriage-springai"
   location = var.location
   tags     = local.tags
 }
 
 resource "azurerm_log_analytics_workspace" "this" {
-  name                = "law-ticket-triage"
+  name                = "law-tickettriage-springai"
   location            = azurerm_resource_group.this.location
   resource_group_name = azurerm_resource_group.this.name
   sku                 = "PerGB2018"
@@ -57,7 +57,7 @@ resource "azurerm_log_analytics_workspace" "this" {
 }
 
 resource "azurerm_container_app_environment" "this" {
-  name                       = "cae-ticket-triage"
+  name                       = "cae-tickettriage-springai"
   location                   = azurerm_resource_group.this.location
   resource_group_name        = azurerm_resource_group.this.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
@@ -88,7 +88,7 @@ resource "random_password" "agent_api_key" {
 # database is cleared whenever the app scales to zero; Flyway recreates the schema on
 # the next start. Use Azure Database for PostgreSQL if tickets must be kept.
 resource "azurerm_container_app" "this" {
-  name                         = "ca-ticket-triage"
+  name                         = "ca-tickettriage-springai"
   container_app_environment_id = azurerm_container_app_environment.this.id
   resource_group_name          = azurerm_resource_group.this.name
   revision_mode                = "Single"
@@ -288,7 +288,7 @@ resource "azurerm_container_app" "this" {
 
 # Identity the deploy workflow signs in with (OIDC federated credential, no client secret).
 resource "azuread_application" "deploy" {
-  display_name = "sp-ticket-triage-deploy"
+  display_name = "sp-tickettriage-springai-deploy"
   owners       = [data.azuread_client_config.current.object_id]
   tags         = [for k, v in local.tags : "${k}:${v}"]
 }
