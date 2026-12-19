@@ -1,7 +1,7 @@
 # Copy to terraform.tfvars (git-ignored) and fill in. Never commit the filled-in file.
 
 subscription_id = "<subscription-id>"                                   # az account show --query id --output tsv
-image           = "ghcr.io/<github-owner>/ticket-triage:sha-<commit-sha>" # pushed by the Deploy workflow
+image           = "ghcr.io/<github-owner>/tickettriage-springai:sha-<commit-sha>" # pushed by the Deploy workflow
 
 # "azure-openai" (needs the three values below) or "fake" (offline keyword rules, no model costs)
 llm_provider            = "azure-openai"

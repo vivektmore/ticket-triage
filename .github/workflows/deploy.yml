@@ -45,9 +45,7 @@ jobs:
     # The Azure deploy identity trusts this environment only (OIDC subject).
     environment: production
     env:
-      # Keeps the original package name after the repository rename, so the
-      # running container app keeps pulling the same public package.
-      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/ticket-triage
+      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/tickettriage-springai
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -79,8 +77,8 @@ jobs:
         if: github.event_name == 'push' || inputs.deploy
         run: |
           az containerapp update \
-            --name ca-ticket-triage \
-            --resource-group rg-ticket-triage \
+            --name ca-tickettriage-springai \
+            --resource-group rg-tickettriage-springai \
             --container-name app \
             --image "${IMAGE_NAME}:sha-${GITHUB_SHA}" \
             --output none
@@ -88,7 +86,7 @@ jobs:
       - name: Smoke test /health
         if: github.event_name == 'push' || inputs.deploy
         run: |
-          FQDN=$(az containerapp show --name ca-ticket-triage --resource-group rg-ticket-triage --query properties.configuration.ingress.fqdn -o tsv)
+          FQDN=$(az containerapp show --name ca-tickettriage-springai --resource-group rg-tickettriage-springai --query properties.configuration.ingress.fqdn -o tsv)
           # Run logs are public; keep the app address out of them.
           echo "::add-mask::${FQDN}"
           # The first request after an idle spell waits for a cold start (Postgres + app).

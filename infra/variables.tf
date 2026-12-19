@@ -11,7 +11,7 @@ variable "location" {
 
 variable "image" {
   type        = string
-  description = "Container image for the first apply, e.g. ghcr.io/<owner>/ticket-triage:sha-<commit>. Later images are rolled out by the deploy workflow."
+  description = "Container image for the first apply, e.g. ghcr.io/<owner>/tickettriage-springai:sha-<commit>. Later images are rolled out by the deploy workflow."
 }
 
 variable "llm_provider" {

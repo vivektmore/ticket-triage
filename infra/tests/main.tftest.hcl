@@ -2,7 +2,7 @@
 mock_provider "azurerm" {
   mock_resource "azurerm_resource_group" {
     defaults = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ticket-triage"
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-tickettriage-springai"
     }
   }
 }
@@ -30,7 +30,7 @@ mock_provider "random" {}
 
 variables {
   subscription_id       = "00000000-0000-0000-0000-000000000000"
-  image                 = "ghcr.io/example/ticket-triage:sha-test"
+  image                 = "ghcr.io/example/tickettriage-springai:sha-test"
   azure_openai_endpoint = "https://example.openai.azure.com/"
   azure_openai_api_key  = "test-key"
   budget_contact_emails = ["alerts@example.com"]
