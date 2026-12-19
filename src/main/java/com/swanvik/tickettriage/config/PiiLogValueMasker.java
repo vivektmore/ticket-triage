@@ -35,25 +35,19 @@ public class PiiLogValueMasker implements ValueMasker {
             "x-api-key");
 
     private static final Pattern QUERY_PATTERN = Pattern.compile("(/[^\\s\"'?#]*)\\?[^\\s\"'#]+");
-    private static final Pattern AUTH_PATTERN =
-            Pattern.compile("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]+");
-    private static final String KV_REGEX =
-            "\\b(authorization|x-api-key|api[_-]?key|password|secret)"
-                    + "(\\s*[:=]\\s*)(?!bearer\\b|basic\\b)[^\\s,;\"']+";
+    private static final Pattern AUTH_PATTERN = Pattern.compile("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]+");
+    private static final String KV_REGEX = "\\b(authorization|x-api-key|api[_-]?key|password|secret)"
+            + "(\\s*[:=]\\s*)(?!bearer\\b|basic\\b)[^\\s,;\"']+";
     private static final Pattern KV_PATTERN = Pattern.compile(KV_REGEX, Pattern.CASE_INSENSITIVE);
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
-    private static final Pattern E164_PHONE_PATTERN =
-            Pattern.compile("(?<![\\d.])\\+\\d{7,15}(?![\\d.])");
-    private static final String FORMATTED_PHONE_REGEX =
-            "(?<![\\d.])(?:\\+\\d{1,3}[\\s.-]?)?"
-                    + "(?:\\(\\d{3}\\)[\\s.-]?|\\d{3}[\\s.-])\\d{3}[\\s.-]\\d{4}(?![\\d.])";
-    private static final Pattern FORMATTED_PHONE_PATTERN =
-            Pattern.compile(FORMATTED_PHONE_REGEX);
+    private static final Pattern E164_PHONE_PATTERN = Pattern.compile("(?<![\\d.])\\+\\d{7,15}(?![\\d.])");
+    private static final String FORMATTED_PHONE_REGEX = "(?<![\\d.])(?:\\+\\d{1,3}[\\s.-]?)?"
+            + "(?:\\(\\d{3}\\)[\\s.-]?|\\d{3}[\\s.-])\\d{3}[\\s.-]\\d{4}(?![\\d.])";
+    private static final Pattern FORMATTED_PHONE_PATTERN = Pattern.compile(FORMATTED_PHONE_REGEX);
     private static final Pattern INTL_PHONE_PATTERN =
             Pattern.compile("(?<![\\d.])\\+\\d{1,3}(?:[\\s-]\\d{2,4}){2,4}(?![\\d.])");
-    private static final Pattern SHORT_PHONE_PATTERN =
-            Pattern.compile("(?<![\\d.])\\b\\d{3}-\\d{4}\\b(?![\\d.])");
+    private static final Pattern SHORT_PHONE_PATTERN = Pattern.compile("(?<![\\d.])\\b\\d{3}-\\d{4}\\b(?![\\d.])");
 
     public PiiLogValueMasker() {}
 
@@ -63,8 +57,7 @@ public class PiiLogValueMasker implements ValueMasker {
             return null;
         }
         String fieldName = context != null ? context.currentName() : null;
-        if (fieldName != null
-                && SENSITIVE_FIELD_NAMES.contains(fieldName.toLowerCase(Locale.ROOT))) {
+        if (fieldName != null && SENSITIVE_FIELD_NAMES.contains(fieldName.toLowerCase(Locale.ROOT))) {
             return REDACTED;
         }
         if (value instanceof CharSequence cs) {

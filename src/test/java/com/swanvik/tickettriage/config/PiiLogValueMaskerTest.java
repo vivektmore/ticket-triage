@@ -72,6 +72,8 @@ class PiiLogValueMaskerTest {
         LoggerContext context = new LoggerContext();
         try {
             JoranConfigurator configurator = new JoranConfigurator();
+            // A fresh context has no MDC adapter in Logback 1.5; share the one MDC.put writes to.
+            context.setMDCAdapter(MDC.getMDCAdapter());
             configurator.setContext(context);
             URL configUrl = getClass().getClassLoader().getResource("logback-spring.xml");
             assertThat(configUrl).isNotNull();
