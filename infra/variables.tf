@@ -64,7 +64,7 @@ variable "output_cost_per_1k_usd" {
 
 variable "github_repo" {
   type        = string
-  default     = "vivektmore/ticket-triage"
+  default     = "vivektmore/tickettriage-springai"
   description = "Repository allowed to deploy, as it appears in GitHub's OIDC subject claim (owner/repo, or the owner@id/repo@id form if the repository uses immutable IDs in its subject)."
 }
 

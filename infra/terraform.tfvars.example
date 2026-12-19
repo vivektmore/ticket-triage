@@ -18,4 +18,4 @@ budget_contact_emails = ["<you>@example.com"]
 # azure_openai_temperature = "1.0"
 # input_cost_per_1k_usd    = "0.00015"
 # output_cost_per_1k_usd   = "0.00060"
-# github_repo              = "<github-owner>/ticket-triage"
+# github_repo              = "<github-owner>/tickettriage-springai"

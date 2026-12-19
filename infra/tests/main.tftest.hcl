@@ -74,7 +74,7 @@ run "azure_openai_wires_the_openai_client" {
   }
 
   assert {
-    condition     = azuread_application_federated_identity_credential.github.subject == "repo:vivektmore/ticket-triage:environment:production"
+    condition     = azuread_application_federated_identity_credential.github.subject == "repo:vivektmore/tickettriage-springai:environment:production"
     error_message = "The OIDC subject must match the deploy job's production environment."
   }
 }

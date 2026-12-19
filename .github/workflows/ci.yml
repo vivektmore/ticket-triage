@@ -49,12 +49,12 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build Docker image
-        run: docker build -t ticket-triage:ci .
+        run: docker build -t tickettriage-springai:ci .
 
       - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ticket-triage:ci
+          image-ref: tickettriage-springai:ci
           format: table
           exit-code: "1"
           ignore-unfixed: true

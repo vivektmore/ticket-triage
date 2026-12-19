@@ -9,7 +9,7 @@ FROM eclipse-temurin:21.0.13.1_2-jre-alpine
 # Pull Alpine security fixes released after the base image was built (Trivy gates on them).
 RUN apk upgrade --no-cache && addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
-COPY --from=builder /workspace/target/ticket-triage-*.jar app.jar
+COPY --from=builder /workspace/target/tickettriage-springai-*.jar app.jar
 USER appuser
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=3 \

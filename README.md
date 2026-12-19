@@ -1,6 +1,6 @@
 # Swanvik Ticket Triage
 
-[![CI](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml)
+[![CI](https://github.com/vivektmore/tickettriage-springai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vivektmore/tickettriage-springai/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-blue)
 ![Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -118,7 +118,7 @@ The keyword rules score 100% on the core set, so there it only proves the fallba
 ## Project Structure
 
 ```text
-ticket-triage/
+tickettriage-springai/
 ├── src/main/java/com/swanvik/tickettriage/
 │   ├── config/        # Validated 12-factor properties, LLM wiring, OpenAPI security scheme
 │   ├── domain/        # Pure rules, JSON schema validator, enums, typed exceptions

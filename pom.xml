@@ -12,9 +12,9 @@
     </parent>
 
     <groupId>com.swanvik</groupId>
-    <artifactId>ticket-triage</artifactId>
+    <artifactId>tickettriage-springai</artifactId>
     <version>0.1.0</version>
-    <name>ticket-triage</name>
+    <name>tickettriage-springai</name>
     <description>Automated broadband support ticket classification, prioritization, routing, and agent review for Swanvik Broadband.</description>
 
     <properties>

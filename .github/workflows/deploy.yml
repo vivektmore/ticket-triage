@@ -45,7 +45,9 @@ jobs:
     # The Azure deploy identity trusts this environment only (OIDC subject).
     environment: production
     env:
-      IMAGE_NAME: ghcr.io/${{ github.repository }}
+      # Keeps the original package name after the repository rename, so the
+      # running container app keeps pulling the same public package.
+      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/ticket-triage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

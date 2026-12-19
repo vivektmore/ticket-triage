@@ -96,7 +96,7 @@ required reviewer, so every deployment waits for your approval. Image-only runs 
 use the same environment, so from now on they wait for your approval too.
 
 If the Azure sign-in fails with a subject mismatch, the repository's OIDC subject uses
-immutable IDs: set `github_repo` to the `owner@<owner-id>/ticket-triage@<repo-id>` form shown
+immutable IDs: set `github_repo` to the `owner@<owner-id>/tickettriage-springai@<repo-id>` form shown
 in the error and apply again.
 
 ### 4. Release
