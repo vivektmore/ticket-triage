@@ -9,8 +9,12 @@ azure_openai_endpoint   = "https://<resource>.openai.azure.com/"
 azure_openai_api_key    = "<key>"
 azure_openai_deployment = "gpt-4o-mini"
 
+# Budget alerts on this resource group at 50% and 100% of monthly_budget_usd (default 40)
+budget_contact_emails = ["<you>@example.com"]
+
 # Optional
 # location                 = "eastus2"
+# monthly_budget_usd       = 40
 # azure_openai_temperature = "1.0"
 # input_cost_per_1k_usd    = "0.00015"
 # output_cost_per_1k_usd   = "0.00060"
