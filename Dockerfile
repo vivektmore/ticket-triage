@@ -6,7 +6,8 @@ COPY src ./src
 RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21.0.13.1_2-jre-alpine
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# Pull Alpine security fixes released after the base image was built (Trivy gates on them).
+RUN apk upgrade --no-cache && addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
 COPY --from=builder /workspace/target/ticket-triage-*.jar app.jar
 USER appuser
