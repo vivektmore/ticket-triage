@@ -1,3 +1,7 @@
+app:
+  # local (default) or production; production refuses the sample keys from .env.example
+  env: ${APP_ENV:local}
+
 server:
   port: ${SERVER_PORT:8080}
 
