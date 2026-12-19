@@ -1,4 +1,4 @@
-# Ticket Triage — Swanvik Broadband
+# Swanvik Ticket Triage
 
 [![CI](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vivektmore/ticket-triage/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-blue)
