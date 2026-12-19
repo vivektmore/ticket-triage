@@ -60,6 +60,30 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
 
+  quick-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The README's own commands, so the image is started and not only built.
+      - run: cp .env.example .env
+      - run: docker compose up --build -d --wait
+      - run: curl --fail --silent --show-error http://localhost:8080/health
+
+      - name: Send a ticket and find it in the agent queue
+        run: |
+          set -a; . ./.env; set +a
+          curl --fail --silent --show-error http://localhost:8080/api/v1/tickets \
+            -H "X-API-Key: ${INTAKE_API_KEY}" -H "Content-Type: application/json" \
+            -d '{"externalTicketId":"ci-1","customerEmail":"customer@example.com","subject":"No internet","body":"My internet has been down since this morning.","vulnerableCustomer":true}' \
+            | jq -e '.priority == "P1" and .status != null'
+          curl --fail --silent --show-error http://localhost:8080/api/v1/tickets \
+            -H "X-API-Key: ${AGENT_API_KEY}" | jq -e '.items | any(.externalTicketId == "ci-1")'
+
+      - if: failure()
+        run: docker compose logs --no-color --tail 100
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

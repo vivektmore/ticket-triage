@@ -52,7 +52,7 @@ flowchart LR
 ## Quick Start
 
 ```powershell
-cp .env.example .env
+cp .env.example .env   # then update .env for your own configuration
 docker compose up --build -d
 curl http://localhost:8080/health
 ```
