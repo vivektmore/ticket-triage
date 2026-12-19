@@ -70,8 +70,8 @@
 
 <div class="keys-bar">
   <strong>API Keys (session only):</strong>
-  <span>Intake: <input id="intakeKey" type="text" placeholder="INTAKE_API_KEY" /></span>
-  <span>Agent: <input id="agentKey" type="text" placeholder="AGENT_API_KEY" /></span>
+  <span>Intake: <input id="intakeKey" type="password" autocomplete="off" placeholder="INTAKE_API_KEY" /></span>
+  <span>Agent: <input id="agentKey" type="password" autocomplete="off" placeholder="AGENT_API_KEY" /></span>
   <button class="secondary" onclick="saveKeys()">Save &amp; Refresh Queue</button>
 </div>
 
@@ -81,7 +81,7 @@
     <div class="presets">
       <button type="button" class="secondary" onclick="fillPreset('outage')">Vulnerable P1 Outage</button>
       <button type="button" class="secondary" onclick="fillPreset('billing')">Duplicate Billing</button>
-      <button type="button" class="secondary" onclick="fillPreset('ambiguous')">Low-Confidence</button>
+      <button type="button" class="secondary" onclick="fillPreset('general')">General Question</button>
       <button type="button" class="secondary" onclick="fillPreset('injection')">Prompt Injection</button>
     </div>
     <form id="intakeForm" onsubmit="submitTicket(event)">
@@ -212,7 +212,7 @@
       document.getElementById('subject').value = 'Charged twice on monthly bill';
       document.getElementById('body').value = 'My bank statement shows two identical direct debit charges for December. Please review my invoice.';
       document.getElementById('vulnerable').checked = false;
-    } else if (type === 'ambiguous') {
+    } else if (type === 'general') {
       document.getElementById('ticketId').value = 'SWV-' + suffix;
       document.getElementById('email').value = 'henry.gray@example.com';
       document.getElementById('subject').value = 'Static IP inquiry';
