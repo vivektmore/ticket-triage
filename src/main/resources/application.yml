@@ -7,7 +7,7 @@ server:
 
 spring:
   application:
-    name: ticket-triage
+    name: tickettriage-springai
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticket_triage}
     username: ${DB_USER:triage_app}

@@ -9,7 +9,7 @@ Swanvik Broadband is a fictional home internet provider used as the reference bu
 - Run manual live eval on both sets (Azure OpenAI or Ollama): `mvn test -Plive-eval`
 - Start locally (zero-key offline provider): `docker compose up --build -d`
 - Start locally with Ollama: `docker compose --profile ollama up --build -d`
-- Build container image: `docker build -t ticket-triage:local .`
+- Build container image: `docker build -t tickettriage-springai:local .`
 
 ## Layout
 - `src/main/java/com/swanvik/tickettriage/domain/` — Pure rules (`TicketRules`), JSON schema parser, enums, typed exceptions

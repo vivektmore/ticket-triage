@@ -34,7 +34,7 @@ public class TicketController {
     @GetMapping("/health")
     @Operation(summary = "Service liveness check (public)")
     public Map<String, String> health() {
-        return Map.of("status", "UP", "service", "ticket-triage");
+        return Map.of("status", "UP", "service", "tickettriage-springai");
     }
 
     @PostMapping("/api/v1/tickets")
