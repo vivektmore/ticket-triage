@@ -15,12 +15,12 @@ A Spring Boot service that classifies and prioritizes incoming broadband support
 | `TKT-013` | *"My bank statement shows two identical direct debit charges for December."* | `BILLING` · **P3** | `BILLING_DESK` | *"Hi, thank you for contacting Swanvik Broadband Billing. A specialist is reviewing your account statement..."* |
 | `TKT-025` | *"Our 500 Mbps plan is crawling at 18 Mbps every evening with constant buffering."* | `SLOW_SPEED` · **P2** | `TECH_SUPPORT` | *"Hi, sorry to hear your connection is running slowly. Our Technical Support team is reviewing your line diagnostics..."* |
 | `TKT-039` | *"We are moving home tomorrow and need to confirm our service transfer appointment."* | `MOVING_HOUSE` · **P2** | `MOVES_TEAM` | *"Hi, thanks for letting us know about your upcoming move. Our Home Moves team will verify fiber availability..."* |
-| `TKT-055` | *"Do you offer a static IPv4 address add-on for residential fiber plans?"* (low confidence) | `OTHER` · **P4** | `NEEDS_HUMAN` | *"Hi, thank you for reaching out to Swanvik Broadband. A support advisor is reviewing your message..."* |
+| `TKT-055` | *"Do you offer a static IPv4 address add-on for residential fiber plans?"* (fits no support category) | `OTHER` · **P4** | `NEEDS_HUMAN` | *"Hi, thank you for reaching out to Swanvik Broadband. A support advisor is reviewing your message..."* |
 
 ## What It Does
 
 - **Structured LLM triage & routing:** Classifies incoming tickets into `OUTAGE`, `BILLING`, `SLOW_SPEED`, `MOVING_HOUSE`, `CANCELLATION`, or `OTHER`, assigns priority (`P1`–`P4`), sentiment, and team queue, and drafts a first reply.
-- **Safety guardrails & confidence gating:** Deterministically escalates any outage ticket for a vulnerable customer to `P1` (even under prompt-injection attempts) and routes low-confidence outputs (`< 0.70`) to `NEEDS_HUMAN`.
+- **Safety guardrails & confidence gating:** Deterministically escalates any outage ticket for a vulnerable customer to `P1` (even under prompt-injection attempts) and routes low-confidence outputs (`< 0.70`) and questions that fit no support category to `NEEDS_HUMAN`.
 - **Bounded retry + keyword fallback:** Validates model JSON strictly against the schema; malformed output or timeouts trigger one retry after a short backoff (with a correction hint on schema errors), inside a total time budget, then fall back to deterministic keyword rules so tickets are never dropped.
 - **Human-in-the-loop Agent Queue UI:** Zero-build console at `/` plus OpenAPI docs at `/swagger-ui.html` to filter queues, inspect the full audit trail, edit drafts, override category/priority/queue, and approve or reject replies.
 - **Idempotency, scoped auth & audit trail:** Re-submitting the same `externalTicketId` returns the existing ticket without re-billing the model; separate `INTAKE_API_KEY` (rate-limited) and `AGENT_API_KEY` headers protect write endpoints; every model attempt and human decision is logged in Postgres with latency, tokens, and USD cost.
@@ -79,6 +79,7 @@ Open `http://localhost:8080/` for the Agent Queue UI (pre-configured with the lo
 |---|---|
 | Malformed JSON or invalid enum from LLM | `TriageOutputParser` rejects output → retries model once with a schema correction hint → falls back to `TicketRules.classifyWithKeywordRules` (`fallbackUsed=true`). |
 | LLM timeout or provider outage | Each call is cut off at `TRIAGE_MODEL_TIMEOUT_MS` (default 15s) → one retry after `TRIAGE_RETRY_BACKOFF_MS`, only if it fits inside `TRIAGE_TOTAL_BUDGET_MS` → keyword-rules fallback; every attempt is logged to `triage_audit_log`. |
+| Provider content filter rejects the ticket text (e.g. Azure OpenAI blocks an injection attempt) | Handled like any failed model call: one retry, then the keyword rules and the P1 guardrail classify the ticket, so a blocked prompt never blocks the customer. |
 | Low-confidence classification | Confidence below `TRIAGE_CONFIDENCE_THRESHOLD` (`0.70`) routes to `NEEDS_HUMAN` with status `NEEDS_HUMAN` for agent review and optional override. |
 | Prompt injection or under-prioritized vulnerable outage | `TicketRules.applySafetyGuardrails` deterministically forces `OUTAGE` + `P1` whenever `vulnerableCustomer=true` and an outage signal is present. |
 | Duplicate webhook delivery | A known `externalTicketId` returns `200 OK` (`duplicateIntake=true`) without a second LLM call. If two deliveries race, the unique constraint on `tickets.external_ticket_id` lets one insert win and the other gets the stored ticket back as a duplicate. |
