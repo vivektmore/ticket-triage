@@ -102,7 +102,7 @@ in the error and apply again.
 ### 4. Release
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
 The workflow pushes the image (tagged with the version and the commit SHA), points the `app`

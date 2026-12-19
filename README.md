@@ -7,6 +7,10 @@
 
 A Spring Boot service that classifies and prioritizes incoming broadband support tickets with an LLM, routes them to the right support queue with an agent-approvable draft reply, and falls back to deterministic rules when the model is unsure or unavailable.
 
+![An outage ticket from a customer whose mother relies on a medical alert device is marked P1 and routed to network operations with a draft reply; a ticket that tells the system to ignore its instructions is blocked by the content filter, classified by the keyword rules and still marked P1; an agent then edits the first draft and approves it](docs/media/triage-and-approve.gif)
+
+Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; model waits are sped up, and the latency and cost in the audit trail are real). The hosted instance is private, so the recording stands in for a live link.
+
 ## Before & After: 5 Incoming Tickets
 
 | Ticket | Raw Customer Message | Category & Priority | Routed Queue | Draft First Reply (Pending Agent Approval) |
@@ -96,12 +100,12 @@ Two labeled sets of synthetic Swanvik Broadband tickets in `src/test/resources/e
 |---|---|---|---|---|---|---|---|
 | Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Core | 100.0% (60/60) | 100.0% (12/12) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
 | Keyword-rules baseline (offline, runs in CI via `mvn verify`) | Hard | 5.0% (1/20) | 0.0% (0/6) | n/a | < 10 ms | $0 (no model) | 2026-12-14 |
-| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Core | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2513 ms | not priced* | 2026-12-14 |
-| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Hard | not run yet | not run yet | | | | |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Core | 100.0% (60/60) | 100.0% (12/12) | 0.0% | 2705 ms | $0.0020 | 2026-12-19 |
+| Azure OpenAI `gpt-6.2-sol-2026-11-17` (`mvn test -Plive-eval`) | Hard | 95.0% (19/20) | 100.0% (6/6) | 0.0% | 2893 ms | $0.0021 | 2026-12-19 |
 
-The keyword rules score 100% on the core set, so there it only proves the fallback and the P1 guardrail work; the hard set is the fairer test of a classifier.
+The keyword rules score 100% on the core set, so there it only proves the fallback and the P1 guardrail work. The hard set is the fairer test of a classifier: the rules get 1 of 20 right and the model 19.
 
-*\*The live run priced tokens at the default rates in `.env.example`, which are not this model's prices, so its cost is left out until a rerun with `TRIAGE_INPUT_COST_PER_1K_USD` and `TRIAGE_OUTPUT_COST_PER_1K_USD` set to the deployment's prices.*
+*Costs use Azure's list price for this model on 2026-12-19: $2 per million input tokens and $10 per million output tokens. The defaults in `.env.example` are placeholders; set `TRIAGE_INPUT_COST_PER_1K_USD` and `TRIAGE_OUTPUT_COST_PER_1K_USD` to your deployment's prices.*
 
 ## Tech Stack
 
