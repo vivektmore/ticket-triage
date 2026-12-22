@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -19,8 +19,6 @@
 
     <properties>
         <java.version>21</java.version>
-        <!-- CVE-2026-118028 (critical) is fixed in 11.0.29. Remove once Spring Boot manages that version or newer. -->
-        <tomcat.version>11.0.29</tomcat.version>
         <spring-ai.version>2.1.0</spring-ai.version>
         <springdoc.version>3.3.0</springdoc.version>
         <jacoco.version>0.8.16</jacoco.version>
