@@ -12,9 +12,13 @@ agents work the queue: they approve each draft reply and decide the tickets mark
 
 ## Health
 
-`GET /health` answers 200 when the app has started and responds. It doesn't check the database, so
-during a database outage it still says `UP`; look for errors in the log instead. The startup and
-liveness probes and the deploy workflow use it.
+| Address | Checks | Used by |
+|---|---|---|
+| `/health` | The app is up and the database answers; 503 if not | Startup probe, Docker, the deploy workflow |
+| `/live` | The process responds | Liveness probe |
+
+A failed liveness probe restarts the app. `/live` leaves the database out, because a restart
+wouldn't bring the database back.
 
 ## What to look at
 
@@ -48,7 +52,7 @@ sends an alert when requests fail, so add one on the query above before relying 
 
 | Sign | Likely cause | What to do |
 |---|---|---|
-| `/health` says `UP`, but requests fail | The database container is down | Read its log: the command above with `--container postgres` |
+| `/health` answers 503 | The database container is down or still starting | Read its log: the command above with `--container postgres` |
 | The first request takes long | The app was asleep and is starting | Wait; it sleeps when idle to save cost |
 | Data has disappeared | The app restarted or went to sleep | Expected, see "Limits to know" |
 | "Model unavailable" in the log | The model is down, over its limit, or the key is wrong | Tickets still get sorted by the keyword rules; check the key (below) |
@@ -67,6 +71,9 @@ az containerapp update --name ca-tickettriage-springai --resource-group rg-ticke
 
 This starts a new replica with an empty database, which the older image sets up itself, so there
 are no migrations to undo. Save any data you need first.
+
+`v1.0.0` has no `/live`. With the current Terraform applied, the liveness probe would keep
+restarting it, so don't roll back that far.
 
 ## Changing keys
 

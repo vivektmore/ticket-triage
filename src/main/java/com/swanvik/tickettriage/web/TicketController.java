@@ -11,7 +11,6 @@ import com.swanvik.tickettriage.web.dto.TicketResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,12 +28,6 @@ public class TicketController {
 
     public TicketController(TicketTriageService triageService) {
         this.triageService = triageService;
-    }
-
-    @GetMapping("/health")
-    @Operation(summary = "Service liveness check (public)")
-    public Map<String, String> health() {
-        return Map.of("status", "UP", "service", "tickettriage-springai");
     }
 
     @PostMapping("/api/v1/tickets")

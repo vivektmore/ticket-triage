@@ -51,6 +51,15 @@ run "app_runs_in_production_mode_with_a_budget" {
   }
 }
 
+run "a_database_outage_does_not_restart_the_app" {
+  command = plan
+
+  assert {
+    condition     = azurerm_container_app.this.template[0].container[1].startup_probe[0].path == "/health" && azurerm_container_app.this.template[0].container[1].liveness_probe[0].path == "/live"
+    error_message = "Startup checks the database through /health; liveness must use /live, which does not."
+  }
+}
+
 run "azure_openai_wires_the_openai_client" {
   command = plan
 
