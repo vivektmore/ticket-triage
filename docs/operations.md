@@ -64,7 +64,7 @@ sends an alert when requests fail, so add one on the query above before relying 
 
 Set `AUTOMATION_PAUSED=true` to stop automated actions within about a minute, without building or deploying a new image.
 
-- **What stops:** the model is never called: every new ticket is triaged by the keyword rules (the same path as when the model is down), marked as a fallback in the audit log, and waits for an agent as usual.
+- **What stops:** the model is never called: every new ticket is triaged by the keyword rules (the same path as when the model is down), marked as a fallback in the audit log, and its draft reply still needs an agent's approval.
 - **What keeps working:** intake, the urgent-outage safety rule, agent review and approval, listings and the health check.
 
 In Azure, change the setting on the running app (this starts a new revision of the same image):
