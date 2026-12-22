@@ -31,24 +31,6 @@ Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; mode
 - **Human-in-the-loop Agent Queue UI:** Zero-build console at `/` plus OpenAPI docs at `/swagger-ui.html` to filter queues, inspect the full audit trail, edit drafts, override category/priority/queue, and approve or reject replies.
 - **Idempotency, scoped auth & audit trail:** Re-submitting the same `externalTicketId` returns the existing ticket without re-billing the model; separate `INTAKE_API_KEY` (rate-limited) and `AGENT_API_KEY` headers protect write endpoints; every model attempt and human decision is logged in Postgres with latency, tokens, and USD cost.
 
-## Production Readiness
-
-| Quality | What's in place | Where to look |
-|---|---|---|
-| **Security** | Separate keys for intake and agents; no reply goes out without an agent; refuses to start in production with sample keys; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`ApiKeyAuthFilter`](src/main/java/com/swanvik/tickettriage/web/ApiKeyAuthFilter.java), [`ProductionSecretsGuard`](src/main/java/com/swanvik/tickettriage/config/ProductionSecretsGuard.java), [`ci.yml`](.github/workflows/ci.yml) |
-| **Resilience** | One retry within a time budget, then keyword rules; a safety rule keeps urgent outages at P1 whatever the model says; duplicates are stored once | [What breaks](#what-breaks-and-how-it-is-handled), [`TicketRules`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java) |
-| **Observability** | JSON logs with request IDs and masked personal data; an audit row with latency and cost for every model attempt | [`TicketTriageService`](src/main/java/com/swanvik/tickettriage/service/TicketTriageService.java), [`PiiLogValueMasker`](src/main/java/com/swanvik/tickettriage/config/PiiLogValueMasker.java) |
-| **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres and a shared rate limit; a queue in front would absorb bursts | [Why](docs/deploying.md#the-database-resets-when-the-app-is-idle), [Next steps](#possible-next-steps) |
-| **Maintainability** | Compiler warnings fail the build, 96% test coverage, 80 labelled tickets scored on every pull request, and a record of each major decision | [Numbers](#evaluation--quality-numbers), [Design decisions](#design-decisions) |
-| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
-
-Also in place:
-
-- **CI on every pull request:** Spotless formatting, `-Xlint:all -Werror`, JUnit 5 with Testcontainers Postgres, two offline ticket sets, coverage floors of 80% (instructions) and 75% (branches), gitleaks over the full history, a Trivy image scan and Terraform tests with a mocked provider ([`ci.yml`](.github/workflows/ci.yml), [`main.tftest.hcl`](infra/tests/main.tftest.hcl)).
-- **No database transaction held during a model call:** the model runs outside transactions, within a fixed retry budget.
-- **Dependency tracking:** the resolved Maven dependency graph is sent to GitHub from `main`, so Dependabot also sees advisories for indirect libraries.
-- **Keyless Azure delivery:** a non-root Alpine JRE image; deploys sign in with Azure OIDC, ship images tagged by commit and check `/health` ([`deploy.yml`](.github/workflows/deploy.yml)).
-
 ## Architecture
 
 ```mermaid
@@ -68,6 +50,42 @@ flowchart LR
 ```
 
 `TicketController` validates inputs at the edge behind `ApiKeyAuthFilter` and delegates to `TicketTriageService`. All classification guardrails, routing, schema validation, and keyword fallback logic live as pure functions in `domain/`, keeping Postgres and Spring AI I/O isolated at the boundaries. The model is called outside any database transaction, so a slow model never holds a connection; the ticket and its audit rows are then saved together in one short transaction.
+
+## Tech Stack
+
+- **Runtime:** Java 21, Spring Boot 4.2, Spring AI 2.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
+- **Data:** PostgreSQL 16, Spring Data JPA, Flyway
+- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.6% instruction and 90.2% branch coverage on 2026-12-15; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
+- **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
+- **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`, checked in CI with mocked-provider tests)
+
+## Design Decisions
+
+- [0001 — Swappable LLM Provider via Spring AI](docs/adr/0001-spring-ai-provider-abstraction.md): Azure OpenAI in prod, Ollama locally, offline fake in CI.
+- [0002 — Retry Once, Then Keyword Fallback](docs/adr/0002-retry-once-then-keyword-fallback.md): Strict schema validation, bounded retries, deterministic fallback, and P1 safety guardrail.
+- [0003 — Postgres Idempotency & Audit Log](docs/adr/0003-postgres-idempotency-and-audit-log.md): Single transactional store for tickets, uniqueness, and model/human telemetry.
+- [0004 — Scoped API Keys & Synchronous REST Over Kafka](docs/adr/0004-scoped-api-keys-and-rest-over-kafka.md): Safe public deployment and fast local startup without Kafka or OAuth2 overhead in v1.
+- [0005 — Flyway Migrations at Application Startup](docs/adr/0005-flyway-migrations-at-startup.md): Why migrations run when the app starts rather than as a separate pipeline step, and when to change that.
+
+## Project Structure
+
+```text
+tickettriage-springai/
+├── src/main/java/com/swanvik/tickettriage/
+│   ├── config/        # Validated 12-factor properties, LLM wiring, OpenAPI security scheme
+│   ├── domain/        # Pure rules, JSON schema validator, enums, typed exceptions
+│   ├── model/         # TriageModelClient strategy (Spring AI + offline fake)
+│   ├── persistence/   # JPA entities & repositories (tickets + append-only audit log)
+│   ├── service/       # Transactional intake, idempotency, retry/fallback, agent review
+│   └── web/           # REST controller, DTOs, scoped API-key/rate-limit filter, ProblemDetail errors
+├── src/main/resources/
+│   ├── static/        # Zero-build Agent Queue UI (index.html)
+│   ├── prompts/       # Versioned prompt files (triage-v1.txt)
+│   └── db/migration/  # Flyway SQL migrations
+├── src/test/          # Unit, filter, service, Testcontainers integration, and 60-ticket evals
+├── infra/             # Minimal Terraform for Azure Container Apps (scale-to-zero)
+└── docs/adr/          # Architecture Decision Records (MADR-lite)
+```
 
 ## Quick Start
 
@@ -127,41 +145,23 @@ The keyword rules score 100% on the core set, so there it only proves the fallba
 
 *Costs use Azure's list price for this model on 2026-12-19: $2 per million input tokens and $10 per million output tokens. The defaults in `.env.example` are placeholders; set `TRIAGE_INPUT_COST_PER_1K_USD` and `TRIAGE_OUTPUT_COST_PER_1K_USD` to your deployment's prices.*
 
-## Tech Stack
+## Production Readiness
 
-- **Runtime:** Java 21, Spring Boot 4.2, Spring AI 2.1 (`Azure OpenAI` ↔ `Ollama`), springdoc OpenAPI 3
-- **Data:** PostgreSQL 16, Spring Data JPA, Flyway
-- **Testing & Evals:** JUnit 5, Testcontainers (Postgres), MockMvc, JaCoCo (96.6% instruction and 90.2% branch coverage on 2026-12-15; gate 80% / 75%), dual-mode eval harness (60-ticket core set + 20-ticket hard set)
-- **Code quality:** Spotless (Palantir Java Format) and `-Xlint:all -Werror` in CI, pre-commit hooks with gitleaks
-- **Operations:** Multi-stage non-root Docker image, Docker Compose, GitHub Actions (`gitleaks`, CI, OIDC Azure deploy), Terraform (Azure Container Apps, `min_replicas = 0`, checked in CI with mocked-provider tests)
+| Quality | What's in place | Where to look |
+|---|---|---|
+| **Security** | Separate keys for intake and agents; no reply goes out without an agent; refuses to start in production with sample keys; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`ApiKeyAuthFilter`](src/main/java/com/swanvik/tickettriage/web/ApiKeyAuthFilter.java), [`ProductionSecretsGuard`](src/main/java/com/swanvik/tickettriage/config/ProductionSecretsGuard.java), [`ci.yml`](.github/workflows/ci.yml) |
+| **Resilience** | One retry within a time budget, then keyword rules; a safety rule keeps urgent outages at P1 whatever the model says; duplicates are stored once | [What breaks](#what-breaks-and-how-it-is-handled), [`TicketRules`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java) |
+| **Observability** | JSON logs with request IDs and masked personal data; an audit row with latency and cost for every model attempt | [`TicketTriageService`](src/main/java/com/swanvik/tickettriage/service/TicketTriageService.java), [`PiiLogValueMasker`](src/main/java/com/swanvik/tickettriage/config/PiiLogValueMasker.java) |
+| **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres and a shared rate limit; a queue in front would absorb bursts | [Why](docs/deploying.md#the-database-resets-when-the-app-is-idle), [Next steps](#possible-next-steps) |
+| **Maintainability** | Compiler warnings fail the build, 96% test coverage, 80 labelled tickets scored on every pull request, and a record of each major decision | [Numbers](#evaluation--quality-numbers), [Design decisions](#design-decisions) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
 
-## Project Structure
+Also in place:
 
-```text
-tickettriage-springai/
-├── src/main/java/com/swanvik/tickettriage/
-│   ├── config/        # Validated 12-factor properties, LLM wiring, OpenAPI security scheme
-│   ├── domain/        # Pure rules, JSON schema validator, enums, typed exceptions
-│   ├── model/         # TriageModelClient strategy (Spring AI + offline fake)
-│   ├── persistence/   # JPA entities & repositories (tickets + append-only audit log)
-│   ├── service/       # Transactional intake, idempotency, retry/fallback, agent review
-│   └── web/           # REST controller, DTOs, scoped API-key/rate-limit filter, ProblemDetail errors
-├── src/main/resources/
-│   ├── static/        # Zero-build Agent Queue UI (index.html)
-│   ├── prompts/       # Versioned prompt files (triage-v1.txt)
-│   └── db/migration/  # Flyway SQL migrations
-├── src/test/          # Unit, filter, service, Testcontainers integration, and 60-ticket evals
-├── infra/             # Minimal Terraform for Azure Container Apps (scale-to-zero)
-└── docs/adr/          # Architecture Decision Records (MADR-lite)
-```
-
-## Design Decisions
-
-- [0001 — Swappable LLM Provider via Spring AI](docs/adr/0001-spring-ai-provider-abstraction.md): Azure OpenAI in prod, Ollama locally, offline fake in CI.
-- [0002 — Retry Once, Then Keyword Fallback](docs/adr/0002-retry-once-then-keyword-fallback.md): Strict schema validation, bounded retries, deterministic fallback, and P1 safety guardrail.
-- [0003 — Postgres Idempotency & Audit Log](docs/adr/0003-postgres-idempotency-and-audit-log.md): Single transactional store for tickets, uniqueness, and model/human telemetry.
-- [0004 — Scoped API Keys & Synchronous REST Over Kafka](docs/adr/0004-scoped-api-keys-and-rest-over-kafka.md): Safe public deployment and fast local startup without Kafka or OAuth2 overhead in v1.
-- [0005 — Flyway Migrations at Application Startup](docs/adr/0005-flyway-migrations-at-startup.md): Why migrations run when the app starts rather than as a separate pipeline step, and when to change that.
+- **CI on every pull request:** Spotless formatting, `-Xlint:all -Werror`, JUnit 5 with Testcontainers Postgres, two offline ticket sets, coverage floors of 80% (instructions) and 75% (branches), gitleaks over the full history, a Trivy image scan and Terraform tests with a mocked provider ([`ci.yml`](.github/workflows/ci.yml), [`main.tftest.hcl`](infra/tests/main.tftest.hcl)).
+- **No database transaction held during a model call:** the model runs outside transactions, within a fixed retry budget.
+- **Dependency tracking:** the resolved Maven dependency graph is sent to GitHub from `main`, so Dependabot also sees advisories for indirect libraries.
+- **Keyless Azure delivery:** a non-root Alpine JRE image; deploys sign in with Azure OIDC, ship images tagged by commit and check `/health` ([`deploy.yml`](.github/workflows/deploy.yml)).
 
 ## Running in Azure and Tearing Down
 
