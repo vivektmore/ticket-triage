@@ -35,12 +35,12 @@ Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; mode
 
 | Quality | What's in place | Where to look |
 |---|---|---|
-| **Security** | Separate keys for intake and agents; no reply goes out without an agent; refuses to start in production with sample keys; CI scans for secrets and known vulnerabilities | [`ApiKeyAuthFilter`](src/main/java/com/swanvik/tickettriage/web/ApiKeyAuthFilter.java), [`ProductionSecretsGuard`](src/main/java/com/swanvik/tickettriage/config/ProductionSecretsGuard.java), [`ci.yml`](.github/workflows/ci.yml) |
+| **Security** | Separate keys for intake and agents; no reply goes out without an agent; refuses to start in production with sample keys; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`ApiKeyAuthFilter`](src/main/java/com/swanvik/tickettriage/web/ApiKeyAuthFilter.java), [`ProductionSecretsGuard`](src/main/java/com/swanvik/tickettriage/config/ProductionSecretsGuard.java), [`ci.yml`](.github/workflows/ci.yml) |
 | **Resilience** | One retry within a time budget, then keyword rules; a safety rule keeps urgent outages at P1 whatever the model says; duplicates are stored once | [What breaks](#what-breaks-and-how-it-is-handled), [`TicketRules`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java) |
 | **Observability** | JSON logs with request IDs and masked personal data; an audit row with latency and cost for every model attempt | [`TicketTriageService`](src/main/java/com/swanvik/tickettriage/service/TicketTriageService.java), [`PiiLogValueMasker`](src/main/java/com/swanvik/tickettriage/config/PiiLogValueMasker.java) |
 | **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres and a shared rate limit; a queue in front would absorb bursts | [Why](docs/deploying.md#the-database-resets-when-the-app-is-idle), [Next steps](#possible-next-steps) |
 | **Maintainability** | Compiler warnings fail the build, 96% test coverage, 80 labelled tickets scored on every pull request, and a record of each major decision | [Numbers](#evaluation--quality-numbers), [Design decisions](#design-decisions) |
-| **Operational ownership** | A guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
 
 ## Architecture
 

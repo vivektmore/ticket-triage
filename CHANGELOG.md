@@ -6,7 +6,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
-- Add kill switch, CodeQL, SBOM and security policy
+- Email the owner when the app fails (#42)
+- Kill switch, CodeQL, SBOM and security policy (#41)
 
 ### Changed
 
@@ -18,6 +19,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Documentation
 
+- Show code scanning, SBOM, security policy and kill switch in the readiness table
 - Add production readiness table and operations guide (#38)
 - Add Upwork link to the hire section (#39)
 - Narrow the README GIF to 720 px so it loads faster (#37)
