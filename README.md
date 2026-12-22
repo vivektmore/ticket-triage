@@ -40,7 +40,14 @@ Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; mode
 | **Observability** | JSON logs with request IDs and masked personal data; an audit row with latency and cost for every model attempt | [`TicketTriageService`](src/main/java/com/swanvik/tickettriage/service/TicketTriageService.java), [`PiiLogValueMasker`](src/main/java/com/swanvik/tickettriage/config/PiiLogValueMasker.java) |
 | **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres and a shared rate limit; a queue in front would absorb bursts | [Why](docs/deploying.md#the-database-resets-when-the-app-is-idle), [Next steps](#possible-next-steps) |
 | **Maintainability** | Compiler warnings fail the build, 96% test coverage, 80 labelled tickets scored on every pull request, and a record of each major decision | [Numbers](#evaluation--quality-numbers), [Design decisions](#design-decisions) |
-| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
+
+Also in place:
+
+- **CI on every pull request:** Spotless formatting, `-Xlint:all -Werror`, JUnit 5 with Testcontainers Postgres, two offline ticket sets, coverage floors of 80% (instructions) and 75% (branches), gitleaks over the full history, a Trivy image scan and Terraform tests with a mocked provider ([`ci.yml`](.github/workflows/ci.yml), [`main.tftest.hcl`](infra/tests/main.tftest.hcl)).
+- **No database transaction held during a model call:** the model runs outside transactions, within a fixed retry budget.
+- **Dependency tracking:** the resolved Maven dependency graph is sent to GitHub from `main`, so Dependabot also sees advisories for indirect libraries.
+- **Keyless Azure delivery:** a non-root Alpine JRE image; deploys sign in with Azure OIDC, ship images tagged by commit and check `/health` ([`deploy.yml`](.github/workflows/deploy.yml)).
 
 ## Architecture
 
@@ -171,14 +178,6 @@ terraform -chdir=infra destroy
 - **OAuth2 / Microsoft Entra ID authentication** replacing static API keys for multi-team enterprise deployments.
 - **Prompt A/B comparison** across `triage-v1` and `triage-v2` using the `triage_audit_log` metrics table.
 - **Data retention:** ticket text, customer emails and draft replies stay in Postgres until deleted (the hosted setup resets the database when idle). Before real use, agree a retention period with the client (for example 12 months after a ticket closes, in line with GDPR or India's DPDP Act) and add a scheduled purge.
-
-## Production & Engineering Standards
-
-- **Strict Java 21 Quality & Coverage Gates:** Every pull request enforces Spotless (`palantir-java-format`), `-Xlint:all -Werror` compilation, JUnit 5 + Testcontainers PostgreSQL integration tests, dual-set offline evaluations (`tickets-60.json` + `tickets-hard-20.json`), and JaCoCo coverage gates (`>= 80%` instructions, `>= 75%` branches) via [`ci.yml`](.github/workflows/ci.yml).
-- **Deterministic Safety, Transaction & Config Guardrails:** Pure domain P1 escalation and keyword fallback ([`TicketRules.java`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java)) run outside database transactions inside a monotonic retry budget, paired with startup fail-fast secret checks ([`TriageProperties.java`](src/main/java/com/swanvik/tickettriage/config/TriageProperties.java)), scoped API-key/rate-limit filtering, and Postgres idempotency + append-only audit logs.
-- **Infrastructure & Transitive Dependency Verification:** CI validates [`infra/`](infra/) Terraform formatting, lockfile-pinned initialization, and mocked-provider plan tests ([`main.tftest.hcl`](infra/tests/main.tftest.hcl)), and submits the resolved Maven dependency graph on `main` so Dependabot tracks transitive library advisories.
-- **Zero-Secret Cloud Delivery:** Runs `gitleaks` full-history secret scanning, builds a multi-stage non-root Alpine JRE Docker image, authenticates to Azure via passwordless OIDC ([`deploy.yml`](.github/workflows/deploy.yml)), deploys immutable commit-SHA tags, and verifies live `/health` readiness.
-- **Kill Switch:** `AUTOMATION_PAUSED=true` stops all model calls within a minute without a redeploy; tickets are then triaged by the keyword rules, and replies still go out only after an agent approves them ([operations guide](docs/operations.md#pause-automation-kill-switch)).
 
 ## Adapting This for Your Team
 
