@@ -10,6 +10,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.swanvik.tickettriage.config.TriageProperties;
 import com.swanvik.tickettriage.domain.AuditOutcome;
 import com.swanvik.tickettriage.domain.CustomerSentiment;
@@ -30,12 +33,16 @@ import com.swanvik.tickettriage.web.dto.AgentReviewRequest;
 import com.swanvik.tickettriage.web.dto.TicketDetailResponse;
 import com.swanvik.tickettriage.web.dto.TicketIntakeRequest;
 import com.swanvik.tickettriage.web.dto.TicketResponse;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
@@ -164,6 +171,28 @@ class TicketTriageServiceTest {
         assertThat(savedAuditRows())
                 .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
+    }
+
+    /** The failure alert in infra/main.tf searches the log for this text. */
+    @Test
+    void aFallbackLogsTheTextTheFailureAlertLooksFor() throws IOException {
+        when(modelClient.classify(anyString(), anyString()))
+                .thenThrow(new ModelUnavailableException("timeout", new RuntimeException("timeout")));
+        Logger logger = (Logger) LoggerFactory.getLogger(TicketTriageService.class);
+        ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        logger.addAppender(lines);
+        try {
+            service.intake(new TicketIntakeRequest(
+                    "TKT-ALERT-1", "claire.doe@example.com", "No internet", "Router red light and offline.", false));
+        } finally {
+            logger.detachAppender(lines);
+        }
+
+        assertThat(lines.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(m -> m.contains("fallback=true"));
+        assertThat(Files.readString(Path.of("infra/main.tf"))).contains("fallback=true");
     }
 
     @Test

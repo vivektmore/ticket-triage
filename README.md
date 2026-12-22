@@ -40,7 +40,7 @@ Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; mode
 | **Observability** | JSON logs with request IDs and masked personal data; an audit row with latency and cost for every model attempt | [`TicketTriageService`](src/main/java/com/swanvik/tickettriage/service/TicketTriageService.java), [`PiiLogValueMasker`](src/main/java/com/swanvik/tickettriage/config/PiiLogValueMasker.java) |
 | **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres and a shared rate limit; a queue in front would absorb bursts | [Why](docs/deploying.md#the-database-resets-when-the-app-is-idle), [Next steps](#possible-next-steps) |
 | **Maintainability** | Compiler warnings fail the build, 96% test coverage, 80 labelled tickets scored on every pull request, and a record of each major decision | [Numbers](#evaluation--quality-numbers), [Design decisions](#design-decisions) |
-| **Operational ownership** | A guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+| **Operational ownership** | A guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
 
 ## Architecture
 
