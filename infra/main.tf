@@ -255,10 +255,12 @@ resource "azurerm_container_app" "this" {
         failure_count_threshold = 18
       }
 
+      # Not /health, which also checks the database: a failed liveness probe restarts the app,
+      # and that would not bring the database back.
       liveness_probe {
         transport = "HTTP"
         port      = 8080
-        path      = "/health"
+        path      = "/live"
         timeout   = 5
       }
     }
