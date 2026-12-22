@@ -13,6 +13,7 @@ One resource group, `rg-tickettriage-springai`, tagged `project=tickettriage-spr
 | Resource | Purpose |
 |---|---|
 | Log Analytics workspace `law-tickettriage-springai` | Container logs, kept 30 days, ingestion capped at 0.5 GB a day. |
+| Log alert and action group | An email when a ticket falls back to the keyword rules or the app logs an error. |
 | Container Apps environment `cae-tickettriage-springai` | Consumption plan that hosts the app. |
 | Container app `ca-tickettriage-springai` | 0 to 1 replicas, public HTTPS ingress. Two containers per replica: `app` (the service) and `postgres` (Postgres 16 on local EmptyDir storage). |
 | Entra app registration `sp-tickettriage-springai-deploy` | Identity the Deploy workflow signs in with: a federated credential for the GitHub environment `production` (no client secret) and Contributor on the resource group only. |
@@ -26,6 +27,7 @@ or set `llm_provider = "fake"` to run on the offline keyword rules.
 - **Container Apps:** billed per second only while a replica runs; it scales to zero after
   a few idle minutes. Light use usually stays inside Azure's monthly free allowance.
 - **Azure OpenAI:** per token, on your own resource (nothing with `llm_provider = "fake"`).
+- **Failure alert:** a monthly charge for a log rule that runs every 15 minutes.
 - **Log Analytics:** per GB ingested, capped at 0.5 GB a day.
 - GHCR images of a public repository are free.
 
