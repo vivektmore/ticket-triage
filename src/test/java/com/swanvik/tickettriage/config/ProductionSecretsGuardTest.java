@@ -9,7 +9,7 @@ class ProductionSecretsGuardTest {
 
     private static TriageProperties props(String intakeKey, String agentKey) {
         return new TriageProperties(
-                "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060, intakeKey, agentKey, 2);
+                "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060, intakeKey, agentKey, 2, false);
     }
 
     @Test

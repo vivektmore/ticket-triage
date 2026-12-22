@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -78,7 +79,8 @@ class TicketTriageServiceTest {
                 0.00060,
                 "intake-key",
                 "agent-key",
-                60);
+                60,
+                false);
     }
 
     private TicketTriageService serviceWith(TriageProperties props) {
@@ -164,6 +166,34 @@ class TicketTriageServiceTest {
         assertThat(savedAuditRows())
                 .extracting(TriageAuditEntity::getOutcome)
                 .containsExactly(AuditOutcome.MODEL_ERROR, AuditOutcome.MODEL_ERROR, AuditOutcome.FALLBACK);
+    }
+
+    @Test
+    void killSwitchTriagesWithKeywordRulesWithoutCallingTheModel() {
+        TriageProperties base = props(5000, 0, 12000);
+        service = serviceWith(new TriageProperties(
+                base.llmProvider(),
+                base.promptVersion(),
+                base.confidenceThreshold(),
+                base.modelTimeoutMs(),
+                base.retryBackoffMs(),
+                base.totalBudgetMs(),
+                base.maxOutputTokens(),
+                base.inputCostPer1kUsd(),
+                base.outputCostPer1kUsd(),
+                base.intakeApiKey(),
+                base.agentApiKey(),
+                base.intakeRateLimitPerMinute(),
+                true));
+
+        TicketResponse response = service.intake(new TicketIntakeRequest(
+                "TKT-PAUSED-1", "sam.lee@example.com", "No internet", "Router red light and offline.", false));
+
+        assertThat(response.fallbackUsed()).isTrue();
+        assertThat(response.category()).isEqualTo(TicketCategory.OUTAGE);
+        verify(modelClient, never()).classify(anyString(), anyString());
+        List<TriageAuditEntity> rows = savedAuditRows();
+        assertThat(rows).extracting(TriageAuditEntity::getOutcome).containsExactly(AuditOutcome.FALLBACK);
     }
 
     @Test
@@ -297,7 +327,8 @@ class TicketTriageServiceTest {
                         0.00060,
                         "local-intake-key",
                         "a-real-agent-key",
-                        60))
+                        60,
+                        false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("sample values");
     }
@@ -316,7 +347,8 @@ class TicketTriageServiceTest {
                         0.00060,
                         "local-intake-key",
                         "local-agent-key",
-                        60))
+                        60,
+                        false))
                 .doesNotThrowAnyException();
     }
 

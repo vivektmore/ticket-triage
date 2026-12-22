@@ -79,3 +79,5 @@ triage:
   intake-api-key: ${INTAKE_API_KEY:}
   agent-api-key: ${AGENT_API_KEY:}
   intake-rate-limit-per-minute: ${INTAKE_RATE_LIMIT_PER_MINUTE:60}
+  # Kill switch: true skips the model and triages with keyword rules only (see docs/operations.md)
+  automation-paused: ${AUTOMATION_PAUSED:false}

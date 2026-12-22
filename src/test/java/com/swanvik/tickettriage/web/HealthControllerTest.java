@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.swanvik.tickettriage.config.TriageProperties;
 import java.sql.Connection;
 import java.sql.SQLException;
 import javax.sql.DataSource;
@@ -19,8 +20,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class HealthControllerTest {
 
     private final DataSource dataSource = mock(DataSource.class);
-    private final MockMvc mockMvc =
-            MockMvcBuilders.standaloneSetup(new HealthController(dataSource)).build();
+    private final TriageProperties properties = new TriageProperties(
+            "fake", "triage-v1", 0.70, 5000, 0, 12000, 512, 0.00015, 0.00060, "intake", "agent", 2, true);
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new HealthController(dataSource, properties))
+            .build();
 
     @Test
     void healthIsUpWhenTheDatabaseAnswers() throws Exception {
@@ -28,7 +31,8 @@ class HealthControllerTest {
 
         mockMvc.perform(get("/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.automation").value("paused"));
     }
 
     @Test

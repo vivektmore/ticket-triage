@@ -1,5 +1,6 @@
 package com.swanvik.tickettriage.web;
 
+import com.swanvik.tickettriage.config.TriageProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.sql.Connection;
@@ -21,16 +22,21 @@ public class HealthController {
     private static final int DATABASE_TIMEOUT_SECONDS = 2;
 
     private final DataSource dataSource;
+    private final TriageProperties properties;
 
-    public HealthController(DataSource dataSource) {
+    public HealthController(DataSource dataSource, TriageProperties properties) {
         this.dataSource = dataSource;
+        this.properties = properties;
     }
 
     @GetMapping("/health")
     @Operation(summary = "Readiness: the app is up and its database answers (public)")
     public ResponseEntity<Map<String, String>> health() {
         return databaseAnswers()
-                ? ResponseEntity.ok(body("UP"))
+                ? ResponseEntity.ok(Map.of(
+                        "status", "UP",
+                        "service", "tickettriage-springai",
+                        "automation", properties.automationPaused() ? "paused" : "on"))
                 : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body("DOWN"));
     }
 
