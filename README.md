@@ -7,9 +7,11 @@
 
 A Spring Boot service that classifies and prioritizes incoming broadband support tickets with an LLM, routes them to the right support queue with an agent-approvable draft reply, and falls back to deterministic rules when the model is unsure or unavailable.
 
-![An outage ticket from a customer whose mother relies on a medical alert device is marked P1 and routed to network operations with a draft reply; a ticket that tells the system to ignore its instructions is blocked by the content filter, classified by the keyword rules and still marked P1; an agent then edits the first draft and approves it](docs/media/triage-and-approve.gif)
+[![An outage ticket from a customer whose mother relies on a medical alert device is marked P1 and routed to network operations with a draft reply; a ticket that tells the system to ignore its instructions is blocked by the content filter, classified by the keyword rules and still marked P1; an agent then edits the first draft and approves it](docs/media/triage-and-approve.gif)](https://youtu.be/CVu9hsyu8Hk)
 
 Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; model waits are sped up, and the latency and cost in the audit trail are real). The hosted instance is private, so the recording stands in for a live link.
+
+▶ **[Watch the 2.5-minute walkthrough](https://youtu.be/CVu9hsyu8Hk)**: an urgent outage, a blocked prompt injection and agent approval, then how it works, its accuracy and how it runs and deploys.
 
 ## Before & After: 5 Incoming Tickets
 
