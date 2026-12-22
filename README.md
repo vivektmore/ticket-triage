@@ -175,4 +175,4 @@ This Spring Boot 4 / Spring AI codebase is built for rapid enterprise integratio
 
 *Swanvik Broadband is a fictional home internet provider used as the reference business; all data is synthetic.*
 
-**Hire me / Contact:** [LinkedIn](https://www.linkedin.com/in/vivektmore/) · vivektmore@gmail.com
+**Hire me / Contact:** [Hire me on Upwork](https://www.upwork.com/freelancers/~01415381fb8bfbf8bb) · [LinkedIn](https://www.linkedin.com/in/vivektmore/) · vivektmore@gmail.com
