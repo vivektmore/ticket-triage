@@ -170,6 +170,7 @@ terraform -chdir=infra destroy
 - **Direct helpdesk connectors** (Zendesk, Freshdesk, Dynamics 365) to dispatch approved replies automatically.
 - **OAuth2 / Microsoft Entra ID authentication** replacing static API keys for multi-team enterprise deployments.
 - **Prompt A/B comparison** across `triage-v1` and `triage-v2` using the `triage_audit_log` metrics table.
+- **Data retention:** ticket text, customer emails and draft replies stay in Postgres until deleted (the hosted setup resets the database when idle). Before real use, agree a retention period with the client (for example 12 months after a ticket closes, in line with GDPR or India's DPDP Act) and add a scheduled purge.
 
 ## Production & Engineering Standards
 
@@ -177,6 +178,7 @@ terraform -chdir=infra destroy
 - **Deterministic Safety, Transaction & Config Guardrails:** Pure domain P1 escalation and keyword fallback ([`TicketRules.java`](src/main/java/com/swanvik/tickettriage/domain/TicketRules.java)) run outside database transactions inside a monotonic retry budget, paired with startup fail-fast secret checks ([`TriageProperties.java`](src/main/java/com/swanvik/tickettriage/config/TriageProperties.java)), scoped API-key/rate-limit filtering, and Postgres idempotency + append-only audit logs.
 - **Infrastructure & Transitive Dependency Verification:** CI validates [`infra/`](infra/) Terraform formatting, lockfile-pinned initialization, and mocked-provider plan tests ([`main.tftest.hcl`](infra/tests/main.tftest.hcl)), and submits the resolved Maven dependency graph on `main` so Dependabot tracks transitive library advisories.
 - **Zero-Secret Cloud Delivery:** Runs `gitleaks` full-history secret scanning, builds a multi-stage non-root Alpine JRE Docker image, authenticates to Azure via passwordless OIDC ([`deploy.yml`](.github/workflows/deploy.yml)), deploys immutable commit-SHA tags, and verifies live `/health` readiness.
+- **Kill Switch:** `AUTOMATION_PAUSED=true` stops all model calls within a minute without a redeploy; tickets are then triaged by the keyword rules and still wait for an agent ([operations guide](docs/operations.md#pause-automation-kill-switch)).
 
 ## Adapting This for Your Team
 

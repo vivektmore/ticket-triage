@@ -40,7 +40,10 @@ public record TriageProperties(
 
         @NotBlank(message = "AGENT_API_KEY must be set") String agentApiKey,
 
-        @Min(1) @Max(10000) int intakeRateLimitPerMinute) {
+        @Min(1) @Max(10000) int intakeRateLimitPerMinute,
+
+        /** Kill switch: true skips the model and triages with keyword rules only, without a redeploy. */
+        boolean automationPaused) {
     /** The sample keys from .env.example; fine on a laptop, never with a hosted model provider. */
     static final Set<String> SAMPLE_KEYS = Set.of("local-intake-key", "local-agent-key");
 
@@ -77,6 +80,7 @@ public record TriageProperties(
                 + ", totalBudgetMs=" + totalBudgetMs
                 + ", maxOutputTokens=" + maxOutputTokens
                 + ", intakeRateLimitPerMinute=" + intakeRateLimitPerMinute
+                + ", automationPaused=" + automationPaused
                 + ", intakeApiKey=***, agentApiKey=***]";
     }
 }

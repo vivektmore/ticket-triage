@@ -189,6 +189,10 @@ resource "azurerm_container_app" "this" {
         value = "production"
       }
       env {
+        name  = "AUTOMATION_PAUSED"
+        value = tostring(var.automation_paused)
+      }
+      env {
         name  = "DB_URL"
         value = local.db_url
       }

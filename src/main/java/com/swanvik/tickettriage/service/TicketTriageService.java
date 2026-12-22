@@ -120,23 +120,27 @@ public class TicketTriageService {
             }
 
             List<TriageAuditEntity> auditRows = new ArrayList<>();
-            TriageDecision decision = classifyWithModel(request, auditRows);
+            // Kill switch: with automation paused the model is never called, and keyword rules triage the ticket.
+            TriageDecision decision = properties.automationPaused() ? null : classifyWithModel(request, auditRows);
             boolean fallbackUsed = decision == null;
             if (fallbackUsed) {
                 decision = TicketRules.classifyWithKeywordRules(
                         request.subject(), request.body(), request.vulnerableCustomer());
-                auditRows.add(new TriageAuditEntity(
-                        request.externalTicketId(),
-                        auditRows.size() + 1,
-                        "keyword-rules-v1",
-                        properties.promptVersion(),
-                        AuditOutcome.FALLBACK,
-                        true,
-                        0L,
-                        0,
-                        0,
-                        BigDecimal.ZERO,
-                        "Model gave no usable answer within its attempts and time budget; applied keyword rules."));
+                auditRows.add(
+                        new TriageAuditEntity(
+                                request.externalTicketId(),
+                                auditRows.size() + 1,
+                                "keyword-rules-v1",
+                                properties.promptVersion(),
+                                AuditOutcome.FALLBACK,
+                                true,
+                                0L,
+                                0,
+                                0,
+                                BigDecimal.ZERO,
+                                properties.automationPaused()
+                                        ? "Automation paused by the operator; applied keyword rules without calling the model."
+                                        : "Model gave no usable answer within its attempts and time budget; applied keyword rules."));
             }
 
             TeamQueue queue = TicketRules.routeToQueue(decision, properties.confidenceThreshold(), fallbackUsed);
