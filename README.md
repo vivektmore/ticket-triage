@@ -13,6 +13,8 @@ Recorded against the deployed service on Azure (Azure OpenAI `gpt-6.2-sol`; mode
 
 ▶ **[Watch the 2.5-minute walkthrough](https://youtu.be/CVu9hsyu8Hk)**: an urgent outage, a blocked prompt injection and agent approval, then how it works, its accuracy and how it runs and deploys.
 
+**Jump to:** [Architecture](#architecture) · [Quick start](#quick-start) · [Production readiness](#production-readiness) · [Deploy](#running-in-azure-and-tearing-down) · [Hire me](https://www.upwork.com/freelancers/~01415381fb8bfbf8bb)
+
 ## Before & After: 5 Incoming Tickets
 
 | Ticket | Raw Customer Message | Category & Priority | Routed Queue | Draft First Reply (Pending Agent Approval) |
