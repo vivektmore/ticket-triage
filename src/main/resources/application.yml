@@ -12,6 +12,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticket_triage}
     username: ${DB_USER:triage_app}
     password: ${DB_PASSWORD:}
+    hikari:
+      # Bounds the wait for a database that does not answer (default 30 s)
+      connection-timeout: 5000
   jackson:
     deserialization:
       # vulnerableCustomer is optional on intake and means false when missing
@@ -76,3 +79,5 @@ triage:
   intake-api-key: ${INTAKE_API_KEY:}
   agent-api-key: ${AGENT_API_KEY:}
   intake-rate-limit-per-minute: ${INTAKE_RATE_LIMIT_PER_MINUTE:60}
+  # Kill switch: true skips the model and triages with keyword rules only (see docs/operations.md)
+  automation-paused: ${AUTOMATION_PAUSED:false}

@@ -104,11 +104,12 @@ class TicketIntakeIntegrationTest {
                 .andExpect(jsonPath("$.auditLog.length()").value(2))
                 .andExpect(jsonPath("$.auditLog[1].outcome").value("AGENT_APPROVED"));
 
-        // 5. Public endpoints (/health and OpenAPI docs) work without key
+        // 5. Public endpoints (/health, /live and OpenAPI docs) work without key
         mockMvc.perform(get("/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
 
+        mockMvc.perform(get("/live")).andExpect(status().isOk());
         mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 

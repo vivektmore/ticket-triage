@@ -1,5 +1,10 @@
 # Plan-only checks with mocked providers: no Azure sign-in, nothing is created.
 mock_provider "azurerm" {
+  mock_resource "azurerm_log_analytics_workspace" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-tickettriage-springai/providers/Microsoft.OperationalInsights/workspaces/law-tickettriage-springai"
+    }
+  }
   mock_resource "azurerm_resource_group" {
     defaults = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-tickettriage-springai"
@@ -48,6 +53,29 @@ run "app_runs_in_production_mode_with_a_budget" {
   assert {
     condition     = length(azurerm_consumption_budget_resource_group.monthly.notification) == 2
     error_message = "The resource group budget must alert at two thresholds."
+  }
+}
+
+run "a_database_outage_does_not_restart_the_app" {
+  command = plan
+
+  assert {
+    condition     = azurerm_container_app.this.template[0].container[1].startup_probe[0].path == "/health" && azurerm_container_app.this.template[0].container[1].liveness_probe[0].path == "/live"
+    error_message = "Startup checks the database through /health; liveness must use /live, which does not."
+  }
+}
+
+run "the_failure_alert_watches_the_app_and_emails_the_budget_contacts" {
+  command = plan
+
+  assert {
+    condition     = strcontains(azurerm_monitor_scheduled_query_rules_alert_v2.failures.criteria[0].query, azurerm_container_app.this.name)
+    error_message = "The alert's query must name the container app."
+  }
+
+  assert {
+    condition     = one(azurerm_monitor_action_group.owner.email_receiver).email_address == "alerts@example.com"
+    error_message = "Failure alerts must go to budget_contact_emails."
   }
 }
 

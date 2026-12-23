@@ -74,11 +74,17 @@ variable "monthly_budget_amount" {
 }
 
 variable "budget_contact_emails" {
-  description = "Email addresses that receive budget alerts (set in terraform.tfvars, not committed)."
+  description = "Email addresses that receive budget and failure alerts (set in terraform.tfvars, not committed)."
   type        = list(string)
 
   validation {
     condition     = length(var.budget_contact_emails) > 0
     error_message = "Provide at least one budget alert email."
   }
+}
+
+variable "automation_paused" {
+  description = "Kill switch: true pauses automated actions (see docs/operations.md)."
+  type        = bool
+  default     = false
 }
